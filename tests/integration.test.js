@@ -99,6 +99,62 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   const vendorId = assignments.payload.vendors[0].id;
   const byRole = role => assignments.payload.users.find(user => user.role === role).id;
 
+  const palette = await request(baseUrl, '/api/settings/calendar-colors', {}, coordinatorCookie);
+  assert.equal(palette.response.status, 200);
+  assert.notEqual(palette.payload.colors.DRAFT_SUBMITTED, palette.payload.colors.APPROVAL_PENDING);
+  for (const [cookie, colors, expected] of [
+    [vendorCookie, { DRAFT_SUBMITTED: '#123456' }, 403],
+    [coordinatorCookie, { UNKNOWN: '#123456' }, 400],
+    [coordinatorCookie, { DRAFT_SUBMITTED: 'red' }, 400],
+    [coordinatorCookie, { DRAFT_SUBMITTED: '#123456' }, 200]
+  ]) {
+    const updated = await request(baseUrl, '/api/settings/calendar-colors', { method: 'PATCH', body: { colors } }, cookie);
+    assert.equal(updated.response.status, expected, JSON.stringify(updated.payload));
+  }
+  const calendarColors = await request(baseUrl, '/api/calendar', {}, vendorCookie);
+  assert.equal(calendarColors.payload.palette.DRAFT_SUBMITTED, '#123456');
+  assert.equal((await request(baseUrl, '/api/settings', {}, coordinatorCookie)).response.status, 403);
+
+  const task = new FormData();
+  task.set('title', 'Produksi Internal Tim');
+  task.set('brandId', 'brand-imas');
+  task.set('assigneeType', 'ASSISTANT');
+  task.set('assistantId', byRole('ASSISTANT_COORDINATOR'));
+  task.set('instruction', 'Siapkan foto hasil akhir.');
+  const createAssistantTask = { method: 'POST', body: task };
+  assert.equal((await request(baseUrl, '/api/production-tasks', createAssistantTask, assistantCookie)).response.status, 403);
+  const assigned = await request(baseUrl, '/api/production-tasks', createAssistantTask, coordinatorCookie);
+  assert.equal(assigned.response.status, 201, JSON.stringify(assigned.payload));
+  const assignedId = assigned.payload.item.id;
+  assert.equal(assigned.payload.item.production_assistant_id, byRole('ASSISTANT_COORDINATOR'));
+  assert.equal(assigned.payload.item.vendor_id, null);
+  assert.equal(assigned.payload.item.production_mode, 'INTERNAL');
+  assert.equal((await request(baseUrl, `/api/contents/${assignedId}`, {}, vendorCookie)).response.status, 404);
+  assert.equal((await request(baseUrl, `/api/contents/${assignedId}`, {}, assistantCookie)).response.status, 200);
+  result = await request(baseUrl, `/api/simple-contents/${assignedId}`, { method: 'PATCH', body: {
+    channelIds: ['channel-instagram', 'channel-tiktok']
+  } }, coordinatorCookie);
+  assert.equal(result.response.status, 200, JSON.stringify(result.payload));
+  result = await request(baseUrl, '/api/contents?q=IMAS&brandId=brand-imas&channelId=channel-instagram&sort=brandAsc', {}, coordinatorCookie);
+  assert.equal(result.payload.items.filter(item => item.id === assignedId).length, 1);
+  result = await request(baseUrl, '/api/contents?q=AINET&channelId=channel-instagram', {}, coordinatorCookie);
+  assert.equal(result.payload.items.some(item => item.id === assignedId), false);
+  const assistantResult = new FormData();
+  assistantResult.set('file', new Blob(['test-image'], { type: 'image/png' }), 'assistant.png');
+  assert.equal((await request(baseUrl, `/api/production-tasks/${assignedId}/result`, { method: 'POST', body: assistantResult }, coordinatorCookie)).response.status, 403);
+  result = await request(baseUrl, `/api/production-tasks/${assignedId}/result`, { method: 'POST', body: assistantResult }, assistantCookie);
+  assert.equal(result.response.status, 201, JSON.stringify(result.payload));
+  assert.equal(result.payload.item.status, 'DRAFT_SUBMITTED');
+  assert.ok(result.payload.approvalUrl);
+  const decision = `/api/contents/${assignedId}/coordinator-decision`;
+  assert.equal((await request(baseUrl, decision, { method: 'POST', body: { decision: 'APPROVED' } }, assistantCookie)).response.status, 403);
+  result = await request(baseUrl, decision, { method: 'POST', body: { decision: 'REVISION', note: 'Sesuaikan komposisi.' } }, coordinatorCookie);
+  assert.equal(result.payload.status, 'REVISION_REQUIRED');
+  result = await request(baseUrl, `/api/simple-contents/${assignedId}/revision`, { method: 'POST', body: assistantResult }, assistantCookie);
+  assert.equal(result.response.status, 201, JSON.stringify(result.payload));
+  result = await request(baseUrl, decision, { method: 'POST', body: { decision: 'APPROVED' } }, coordinatorCookie);
+  assert.equal(result.payload.status, 'APPROVED', JSON.stringify(result.payload));
+
   result = await request(baseUrl, '/api/assistant-delegations', { method: 'POST', body: {
     assistantId: byRole('ASSISTANT_COORDINATOR'), permissions: ['CREATE_REQUEST', 'REVIEW_VENDOR'], active: true
   } }, coordinatorCookie);
@@ -515,13 +571,21 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   assert.equal(detail.payload.item.status, 'SCHEDULED');
 
   const remainingSchedules = schedules.payload.items.filter(row => row.id !== reassignedSchedule.id);
+  const actualPublishedAt = new Date(Date.now() - 10_000).toISOString();
+  const pendingSchedule = `/api/schedules/${remainingSchedules[0].id}/publish`;
+  assert.equal((await request(baseUrl, pendingSchedule, { method: 'POST', body: { publishedAt: actualPublishedAt } }, uploaderCookie)).response.status, 400);
+  assert.equal((await request(baseUrl, pendingSchedule, { method: 'POST', body: { confirmed: true, publishedAt: '2026-02-31T01:00:00.000Z' } }, uploaderCookie)).response.status, 400);
   for (let index = 0; index < remainingSchedules.length; index += 1) {
-    form = new FormData(); form.set('platformUrl', `https://example.test/post-remaining-${index}`);
-    result = await request(baseUrl, `/api/schedules/${remainingSchedules[index].id}/publish`, { method: 'POST', body: form }, uploaderCookie);
+    result = await request(baseUrl, `/api/schedules/${remainingSchedules[index].id}/publish`, { method: 'POST', body: { confirmed: true, publishedAt: actualPublishedAt } }, uploaderCookie);
     assert.equal(result.response.status, 200, JSON.stringify(result.payload));
     detail = await request(baseUrl, `/api/contents/${contentId}`, {}, adminCookie);
     assert.equal(detail.payload.item.status, index === remainingSchedules.length - 1 ? 'PUBLISHED' : 'SCHEDULED');
+    const publication = detail.payload.proofs.find(proof => proof.channel_id === remainingSchedules[index].channel_id);
+    assert.equal(publication.published_at, actualPublishedAt);
+    assert.equal(publication.platform_url, null);
+    assert.equal(publication.file_path, null);
   }
+  assert.ok(detail.payload.proofs.some(proof => proof.platform_url === 'https://example.test/post-reassigned'));
 
   const internalCreated = await request(baseUrl, '/api/contents', { method: 'POST', body: {
     title: 'Konten Internal Koordinator', brandId: 'brand-ainet', channelIds: ['channel-instagram'],

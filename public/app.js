@@ -8,7 +8,7 @@ const state = {
   statusLabels: {},
   transitions: {},
   assistantDelegations: [],
-  currentPage: 'dashboard',
+  currentPage: 'contents',
   assignments: null
 };
 
@@ -31,7 +31,7 @@ const icons = {
 
 const ROLE_MENUS = {
   SUPER_ADMIN: [
-    ['Utama', 'dashboard', 'Dashboard', 'dashboard'], ['Utama', 'calendar', 'Kalender Konten', 'calendar'],
+    ['Utama', 'calendar', 'Kalender Konten', 'calendar'],
     ['Konten', 'contents', 'Konten', 'video'], ['Konten', 'review-queue', 'Menunggu Review', 'review'],
     ['Konten', 'trash', 'Sampah Konten', 'trash'], ['Sumber Daya', 'raw-footage', 'Raw Footage', 'footage'],
     ['Sumber Daya', 'library', 'Media Library', 'library'],
@@ -41,30 +41,30 @@ const ROLE_MENUS = {
     ['Akun', 'profile', 'Profil & Password', 'profile']
   ],
   COORDINATOR: [
-    ['Utama', 'dashboard', 'Dashboard', 'dashboard'], ['Utama', 'calendar', 'Kalender Konten', 'calendar'],
+    ['Utama', 'calendar', 'Kalender Konten', 'calendar'],
     ['Konten', 'contents', 'Konten', 'video'], ['Konten', 'review-queue', 'Menunggu Review', 'review'],
     ['Sumber Daya', 'raw-footage', 'Raw Footage', 'footage'], ['Sumber Daya', 'library', 'Media Library', 'library'], ['Sumber Daya', 'vendors', 'Vendor', 'vendor'],
-    ['Analitik', 'reports', 'Laporan', 'report'], ['Akun', 'profile', 'Profil & Password', 'profile']
+    ['Analitik', 'reports', 'Laporan', 'report'], ['Akun', 'settings', 'Pengaturan', 'settings'], ['Akun', 'profile', 'Profil & Password', 'profile']
   ],
   VENDOR: [
-    ['Utama', 'dashboard', 'Dashboard', 'dashboard'], ['Konten', 'contents', 'Konten Saya', 'video'],
+    ['Konten', 'contents', 'Konten Saya', 'video'],
     ['Konten', 'calendar', 'Jadwal', 'calendar'],
     ['Sumber Daya', 'raw-footage', 'Raw Footage', 'footage'], ['Sumber Daya', 'library', 'Media Library', 'library'],
     ['Akun', 'profile', 'Profil', 'profile']
   ],
   UPLOADER: [
-    ['Utama', 'dashboard', 'Dashboard', 'dashboard'], ['Konten', 'ready', 'Konten Siap Tayang', 'upload'],
+    ['Konten', 'ready', 'Tugas Upload', 'upload'],
     ['Konten', 'calendar', 'Jadwal Upload', 'calendar'], ['Riwayat', 'publication-history', 'Riwayat Publikasi', 'history'],
     ['Sumber Daya', 'library', 'Media Library', 'library'], ['Akun', 'profile', 'Profil', 'profile']
   ],
   ASSISTANT_COORDINATOR: [
-    ['Utama', 'dashboard', 'Dashboard', 'dashboard'], ['Utama', 'calendar', 'Kalender Konten', 'calendar'],
+    ['Utama', 'calendar', 'Kalender Konten', 'calendar'],
     ['Konten', 'contents', 'Konten', 'video'], ['Konten', 'review-queue', 'Review Vendor', 'review'], ['Konten', 'ready', 'Tugas Upload', 'upload'],
     ['Sumber Daya', 'raw-footage', 'Raw Footage', 'footage'], ['Sumber Daya', 'library', 'Media Library', 'library'],
     ['Akun', 'profile', 'Profil', 'profile']
   ],
   MANAGEMENT: [
-    ['Utama', 'dashboard', 'Dashboard Executive', 'dashboard'], ['Utama', 'calendar', 'Kalender', 'calendar'],
+    ['Utama', 'calendar', 'Kalender', 'calendar'],
     ['Konten', 'approval-queue', 'Approval Saya', 'approval'], ['Konten', 'progress', 'Ringkasan Progres', 'progress'], ['Konten', 'trash', 'Sampah Konten', 'trash'], ['Analitik', 'reports', 'Performa Konten', 'performance'],
     ['Analitik', 'vendors', 'Kinerja Vendor', 'vendor'], ['Sumber Daya', 'raw-footage', 'Raw Footage', 'footage'], ['Sumber Daya', 'library', 'Media Library', 'library'],
     ['Akun', 'profile', 'Profil', 'profile']
@@ -116,7 +116,7 @@ async function init() {
     const redirectedHandoff = await completeRedirectedAccessHandoff();
     await bootstrap();
     showApp();
-    await openPage('dashboard');
+    await openPage(homePage());
     if (redirectedHandoff) {
       toast('Login AXINDO ID berhasil.');
       window.setTimeout(() => window.close(), 500);
@@ -157,7 +157,7 @@ async function login(event) {
     $('#login-password').value = '';
     await bootstrap();
     showApp();
-    await openPage('dashboard');
+    await openPage(homePage());
   } catch (error) { toast(error.message, true); }
   finally { setLoading(false); }
 }
@@ -366,7 +366,7 @@ async function finishPopupLogin(success, message = '') {
   try {
     await bootstrap();
     showApp();
-    await openPage('dashboard');
+    await openPage(homePage());
     toast('Login AXINDO ID berhasil.');
   } catch (error) {
     showLogin();
@@ -469,9 +469,9 @@ function renderNavigation() {
 function renderMobileNavigation(menu) {
   const primaryByRole = {
     SUPER_ADMIN: 'contents', COORDINATOR: 'contents', VENDOR: 'contents', REVIEWER: 'review-queue',
-    APPROVER: 'approval-queue', UPLOADER: 'ready', ASSISTANT_COORDINATOR: 'contents', MANAGEMENT: 'reports'
+    APPROVER: 'approval-queue', UPLOADER: 'ready', ASSISTANT_COORDINATOR: 'contents', MANAGEMENT: 'approval-queue'
   };
-  const preferred = ['dashboard', primaryByRole[state.user.role], 'calendar', 'library'].filter(Boolean);
+  const preferred = [primaryByRole[state.user.role], 'calendar', 'library'].filter(Boolean);
   const items = preferred.map(id => menu.find(item => item[1] === id)).filter(Boolean)
     .filter((item, index, all) => all.findIndex(candidate => candidate[1] === item[1]) === index);
   const shortLabels = {
@@ -488,7 +488,12 @@ function renderMobileNavigation(menu) {
   nav.querySelector('[data-mobile-menu]')?.addEventListener('click', () => document.body.classList.add('nav-open'));
 }
 
+function homePage() {
+  return state.user?.role === 'UPLOADER' ? 'ready' : state.user?.role === 'MANAGEMENT' ? 'approval-queue' : 'contents';
+}
+
 async function openPage(pageId) {
+  if (pageId === 'dashboard') pageId = homePage();
   state.currentPage = pageId;
   renderNavigation();
   closeNavigation();
@@ -498,7 +503,7 @@ async function openPage(pageId) {
   setLoading(true);
   try {
     const renderer = {
-      dashboard: renderDashboard, calendar: renderCalendar, pipeline: renderPipeline,
+      calendar: renderCalendar, pipeline: renderPipeline,
       contents: renderContents, 'instant-videos': renderContents,
       requests: () => renderContentList({ title: 'Permintaan dan Produksi', description: 'Kelola seluruh konten dari permintaan hingga tayang.', create: true }),
       'my-tasks': () => renderContentList({ title: 'Tugas & Usulan Saya', description: 'Usulan brief dan pekerjaan produksi Vendor.', statuses: activeStatuses(), create: true }),
@@ -507,8 +512,8 @@ async function openPage(pageId) {
       'review-history': () => renderContentList({ title: 'Riwayat Review', description: 'Konten yang sudah melewati pemeriksaan.', statuses: ['APPROVAL_PENDING', 'APPROVED', 'SCHEDULED', 'PUBLISHED', 'REVISION_REQUIRED'] }),
       'approval-queue': () => renderContentList({ title: 'Approval Direksi', description: 'Konten yang sedang menunggu keputusan Direksi.', statuses: ['APPROVAL_PENDING'] }),
       'approval-history': () => renderContentList({ title: 'Riwayat Persetujuan', description: 'Keputusan approval sebelumnya.', statuses: ['APPROVED', 'SCHEDULED', 'PUBLISHED', 'REVISION_REQUIRED'] }),
-      ready: () => renderContentList({ title: 'Siap Tayang', description: 'Konten disetujui untuk dijadwalkan dan dipublikasikan.', statuses: ['APPROVED', 'SCHEDULED'] }),
-      'publication-history': () => renderContentList({ title: 'Riwayat Publikasi', description: 'Konten yang sudah tayang beserta bukti.', statuses: ['PUBLISHED'] }),
+      ready: () => renderContentList({ title: 'Tugas Upload', description: 'Buka tugas untuk mengonfirmasi tanggal dan jam tayang per channel.', statuses: ['APPROVED', 'SCHEDULED'] }),
+      'publication-history': () => renderContentList({ title: 'Riwayat Publikasi', description: 'Konten yang sudah tayang.', statuses: ['PUBLISHED'] }),
       'content-history': () => renderContentList({ title: 'Riwayat Tugas', description: 'Tugas yang sudah selesai atau dibatalkan.', statuses: ['PUBLISHED', 'CANCELLED'] }),
       progress: () => renderContentList({ title: 'Ringkasan Progres', description: 'Status seluruh pekerjaan media.', trashActions: true }),
       trash: renderTrash,
@@ -578,12 +583,14 @@ async function renderContents() {
   const mayUpload = has('content.simple_create');
   const mayCreateVendorTask = ['SUPER_ADMIN', 'COORDINATOR'].includes(state.user.role);
   page.innerHTML = `<div class="page-head"><div><h2>${state.user.role === 'VENDOR' ? 'Konten Saya' : 'Konten'}</h2><p>Upload hasil jadi, review Koordinator, revisi bila perlu, lalu otomatis tersimpan di Media Library.</p></div>
-    <div class="page-actions">${mayCreateVendorTask ? '<button id="vendor-task-create" class="btn btn-ghost">＋ Buat Tugas Vendor</button>' : ''}${mayUpload ? '<button id="simple-content-create" class="btn btn-primary">＋ Upload Konten Jadi</button>' : ''}</div></div>
+    <div class="page-actions">${mayCreateVendorTask ? '<button id="vendor-task-create" class="btn btn-ghost">＋ Buat Tugas</button>' : ''}${mayUpload ? '<button id="simple-content-create" class="btn btn-primary">＋ Upload Konten Jadi</button>' : ''}</div></div>
     ${state.user.role === 'COORDINATOR' ? assistantDelegationSection(delegations) : ''}
     ${state.user.role === 'SUPER_ADMIN' && delegations?.items?.length ? `<section class="card" style="margin-bottom:16px"><div class="card-head"><h3>Delegasi Asisten Aktif</h3></div><div class="card-body"><div class="file-grid">${delegations.items.filter(item => item.active).map(item => `<article class="file-card"><div class="file-icon">♙</div><div><strong>${escapeHtml(item.assistant_name)}</strong><small>${escapeHtml(item.coordinator_name)} · ${item.permissions.map(delegationPermissionLabel).join(', ')}</small></div></article>`).join('') || emptyInline('Belum ada delegasi aktif.')}</div></div></section>` : ''}
     <form id="simple-content-filter" class="card toolbar">
-      <label class="field search-field"><span>Cari</span><input name="q" placeholder="Nomor atau judul konten"></label>
+      <label class="field search-field"><span>Cari</span><input name="q" placeholder="Nomor, judul, atau brand"></label>
       <label class="field"><span>Brand</span><select name="brandId"><option value="">Semua brand</option>${brandOptions()}</select></label>
+      <label class="field"><span>Channel</span><select name="channelId"><option value="">Semua channel</option>${optionsHtml(state.channels.map(channel => [channel.id, channel.name]))}</select></label>
+      <label class="field"><span>Urutkan</span><select name="sort">${optionsHtml([['','Terbaru'],['brandAsc','Brand A–Z'],['brandDesc','Brand Z–A']])}</select></label>
       <label class="field"><span>Status</span><select name="status"><option value="">Semua status</option>${statusOptions()}</select></label>
       <button class="btn btn-ghost" type="submit">Terapkan</button>
     </form>
@@ -599,9 +606,7 @@ async function renderContents() {
     try {
       const form = new FormData(event.currentTarget);
       const query = new URLSearchParams({ limit: '250' });
-      if (form.get('q')) query.set('q', form.get('q'));
-      if (form.get('brandId')) query.set('brandId', form.get('brandId'));
-      if (form.get('status')) query.set('status', form.get('status'));
+      for (const key of ['q', 'brandId', 'channelId', 'status', 'sort']) if (form.get(key)) query.set(key, form.get(key));
       const result = await api(`/api/contents?${query}`);
       $('#simple-content-results').innerHTML = contentTable(result.items, has('content.trash'));
       $('#simple-content-count').textContent = `${number(result.items.length)} konten`;
@@ -687,23 +692,33 @@ async function showVendorTaskForm() {
     const coordinators = assignments.users.filter(user => user.role === 'COORDINATOR');
     const coordinatorField = state.user.role === 'SUPER_ADMIN'
       ? `<label class="field"><span>Koordinator reviewer *</span><select name="coordinatorId" required><option value="">Pilih Koordinator</option>${coordinators.map(user => `<option value="${attr(user.id)}" ${user.approval_pin_set ? '' : 'disabled'}>${escapeHtml(user.name)}${user.approval_pin_set ? '' : ' · PIN belum dibuat'}</option>`).join('')}</select></label>`
-      : '<div class="notice"><strong>Reviewer:</strong> Anda sendiri sebagai Koordinator. Link review dan PIN akan digunakan setelah Vendor mengirim hasil.</div>';
-    openModal('Buat Tugas Vendor', `<form id="vendor-task-form"><div class="notice success"><strong>Alur singkat</strong><br>Berikan instruksi → Vendor upload hasil final → Anda review melalui link dan PIN → hasil disetujui otomatis masuk Media Library.</div><div class="form-grid" style="margin-top:16px">
+      : '<div class="notice"><strong>Reviewer:</strong> Anda sendiri sebagai Koordinator.</div>';
+    openModal('Buat Tugas', `<form id="vendor-task-form"><div class="notice success">Pilih pelaksana produksi. Hasil dikirim kembali ke Koordinator untuk direview.</div><div class="form-grid" style="margin-top:16px">
       <label class="field full"><span>Judul konten *</span><input name="title" maxlength="200" required placeholder="Contoh: Video promo paket internet Oktober"></label>
       <label class="field"><span>Brand *</span><select name="brandId" required><option value="">Pilih brand</option>${brandOptions()}</select></label>
-      <label class="field"><span>Vendor *</span><select name="vendorId" required><option value="">Pilih Vendor</option>${assignments.vendors.map(vendor => `<option value="${attr(vendor.id)}">${escapeHtml(vendor.name)}</option>`).join('')}</select></label>
+      <label class="field"><span>Penugasan *</span><select name="assigneeType"><option value="VENDOR">Vendor</option><option value="ASSISTANT">Asisten Koordinator</option></select></label>
+      <label class="field" data-assignee="VENDOR"><span>Vendor *</span><select name="vendorId" required><option value="">Pilih Vendor</option>${assignments.vendors.map(vendor => `<option value="${attr(vendor.id)}">${escapeHtml(vendor.name)}</option>`).join('')}</select></label>
+      <label class="field" data-assignee="ASSISTANT" hidden><span>Asisten Koordinator *</span><select name="assistantId" disabled><option value="">Pilih Asisten</option>${assignments.users.filter(user => user.role === 'ASSISTANT_COORDINATOR').map(user => `<option value="${attr(user.id)}">${escapeHtml(user.name)}</option>`).join('')}</select></label>
       ${coordinatorField}
       <label class="field"><span>Deadline (opsional)</span><input type="date" name="dueDate"></label>
       <label class="field full"><span>Instruksi singkat *</span><textarea name="instruction" maxlength="2000" required placeholder="Jelaskan hasil akhir yang dibutuhkan, durasi/ukuran, serta pesan utama."></textarea></label>
       <label class="field full"><span>Link referensi (opsional)</span><textarea name="referenceUrls" placeholder="Satu link per baris"></textarea></label>
       <label class="field full"><span>File referensi (opsional)</span><input type="file" name="referenceFile" accept="image/*,video/*,audio/*,.pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx"><small>Contoh, brief, atau bahan pendukung · maksimal ${number(state.config.maxCollaborationUploadMb || 500)} MB.</small></label>
-    </div><div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Batal</button><button type="submit" class="btn btn-primary">Kirim Tugas ke Vendor</button></div></form>`, 'Tanpa tahapan produksi yang rumit');
+    </div><div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Batal</button><button type="submit" class="btn btn-primary">Kirim Tugas</button></div></form>`, 'Penugasan produksi');
+    const taskForm = $('#vendor-task-form');
+    taskForm.elements.assigneeType.addEventListener('change', () => {
+      for (const field of taskForm.querySelectorAll('[data-assignee]')) {
+        field.hidden = field.dataset.assignee !== taskForm.elements.assigneeType.value;
+        field.querySelector('select').disabled = field.hidden;
+        field.querySelector('select').required = !field.hidden;
+      }
+    });
     $('#vendor-task-form [data-close-modal]').addEventListener('click', closeModal);
     $('#vendor-task-form').addEventListener('submit', async event => {
       event.preventDefault(); setLoading(true);
       try {
-        const result = await api('/api/vendor-tasks', { method: 'POST', body: new FormData(event.currentTarget) });
-        closeModal(); toast('Tugas berhasil dikirim kepada Vendor.'); await showContentDetail(result.item.id);
+        const result = await api('/api/production-tasks', { method: 'POST', body: new FormData(event.currentTarget) });
+        closeModal(); toast('Tugas produksi berhasil dikirim.'); await showContentDetail(result.item.id);
       } catch (error) { toast(error.message, true); }
       finally { setLoading(false); }
     });
@@ -725,7 +740,7 @@ function showVendorTaskResultForm(item) {
   $('#vendor-task-result-form').addEventListener('submit', async event => {
     event.preventDefault(); setLoading(true);
     try {
-      await api(`/api/vendor-tasks/${item.id}/result`, { method: 'POST', body: new FormData(event.currentTarget) });
+      await api(`/api/production-tasks/${item.id}/result`, { method: 'POST', body: new FormData(event.currentTarget) });
       toast('Hasil final dikirim ke Koordinator.'); await showContentDetail(item.id);
     } catch (error) { toast(error.message, true); }
     finally { setLoading(false); }
@@ -909,13 +924,13 @@ async function renderCalendar() {
       if (!selectedDate.startsWith(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`)) selectedDate = dateInput(first);
       const data = await api(`/api/calendar?from=${dateInput(gridStart)}&to=${dateInput(gridEnd)}`);
       const root = $('#content-calendar');
-      root.innerHTML = contentCalendar(data.items, cursor, selectedDate, today);
-      bindCalendarMonthInteractions(root, data.items);
+      root.innerHTML = contentCalendar(data.items, cursor, selectedDate, today, data.palette);
+      bindCalendarMonthInteractions(root, data.items, data.palette);
     } catch (error) { page.innerHTML = errorState(error.message); }
     finally { setLoading(false); }
   }
 
-  function bindCalendarMonthInteractions(root, items) {
+  function bindCalendarMonthInteractions(root, items, palette) {
     bindContentOpeners(root);
     root.querySelectorAll('[data-calendar-nav]').forEach(button => button.addEventListener('click', async () => {
       const action = button.dataset.calendarNav;
@@ -926,8 +941,8 @@ async function renderCalendar() {
     root.querySelectorAll('[data-calendar-date]').forEach(cell => cell.addEventListener('click', event => {
       if (event.target.closest('[data-content-id]')) return;
       selectedDate = cell.dataset.calendarDate;
-      root.innerHTML = contentCalendar(items, cursor, selectedDate, today);
-      bindCalendarMonthInteractions(root, items);
+      root.innerHTML = contentCalendar(items, cursor, selectedDate, today, palette);
+      bindCalendarMonthInteractions(root, items, palette);
     }));
   }
 
@@ -1154,13 +1169,13 @@ async function showContentDetail(id) {
               return `<article class="schedule-row"><div><strong>${escapeHtml(schedule.channel_name)}</strong><span>${dateTime(schedule.scheduled_at)} · ${escapeHtml(schedule.uploader_name)}</span></div>${statusHtml(schedule.status)}${mayEdit || mayPublish ? `<div class="actions">${mayEdit ? `<button class="btn btn-ghost btn-small" data-edit-schedule="${attr(schedule.id)}">Edit Jadwal</button>` : ''}${mayPublish ? `<button class="btn btn-success btn-small" data-publish-schedule="${attr(schedule.id)}">Catat Tayang</button>` : ''}</div>` : ''}${schedule.platform_url ? externalLink(schedule.platform_url) : ''}</article>`;
             }).join('')}</div>` : emptyInline('Jadwal dibuat setelah hasil disetujui.')}
           </section>
-          <section class="card detail-section" style="margin-top:16px"><h3>Bukti Tayang</h3>
-            ${data.proofs.length ? data.proofs.map(proof => `<div class="notice success" style="margin-bottom:10px"><strong>${escapeHtml(proof.channel_name || 'Publikasi')}</strong> · ${dateTime(proof.published_at)}<br>${externalLink(proof.platform_url)}${proof.fileUrl ? ` · <a href="${attr(proof.fileUrl)}" target="_blank" rel="noopener">Buka bukti</a>` : ''}<br><small>Reach ${number(proof.metrics.reach)} · Engagement ${number(proof.metrics.engagement)} · Leads ${number(proof.metrics.leads)}</small></div>`).join('') : emptyInline('Belum ada bukti tayang')}
+          <section class="card detail-section" style="margin-top:16px"><h3>Riwayat Tayang</h3>
+            ${data.proofs.length ? data.proofs.map(proof => `<div class="notice success" style="margin-bottom:10px"><strong>${escapeHtml(proof.channel_name || 'Publikasi')}</strong> · ${dateTime(proof.published_at)}${proof.platform_url || proof.fileUrl ? `<br>${proof.platform_url ? externalLink(proof.platform_url) : ''}${proof.fileUrl ? ` <a href="${attr(proof.fileUrl)}" target="_blank" rel="noopener">Buka bukti lama</a>` : ''}` : ''}</div>`).join('') : emptyInline('Belum ada konfirmasi tayang')}
           </section>
         </div>
         <div>
           <section class="card detail-section"><h3>Penugasan</h3><dl class="detail-list">
-            ${detailItem('Metode Produksi', item.productionModeLabel)}${item.production_mode === 'VENDOR' ? detailItem('Vendor', item.vendor_name) : ''}${detailItem('Koordinator', item.coordinator_name)}
+            ${detailItem('Metode Produksi', item.productionModeLabel)}${item.production_mode === 'VENDOR' ? detailItem('Vendor', item.vendor_name) : ''}${item.production_assistant_id ? detailItem('Asisten Produksi', item.production_assistant_name) : ''}${detailItem('Koordinator', item.coordinator_name)}
             ${detailItem('Direksi Terpilih', item.approver_name)}${detailItem('Dibuat oleh', item.created_by_name)}
             ${detailItem('Deadline', dateOnly(item.due_date))}${detailItem('Rencana tayang', dateTime(item.publish_at))}
           </dl></section>
@@ -1260,8 +1275,10 @@ function contentActions(item) {
     if (item.workflow_type === 'INSTANT' && item.production_mode === 'VENDOR') buttons.push('<button class="btn btn-primary" data-content-action="vendor-result">Upload Hasil Final</button>');
     else buttons.push('<button class="btn btn-primary" data-content-action="submit-result">Kirim Hasil ke Koordinator</button>');
   }
-  if (item.status === 'IN_PRODUCTION' && item.production_mode === 'INTERNAL' && (state.user.role === 'COORDINATOR' || state.user.role === 'SUPER_ADMIN')) buttons.push(`<button class="btn btn-primary" data-content-action="submit-result">Selesaikan Produksi Internal</button>`);
-  const mayReviseSimple = item.created_by === state.user.id || (state.user.role === 'VENDOR' && item.vendor_id === state.user.vendorId);
+  const assignedAssistant = state.user.role === 'ASSISTANT_COORDINATOR' && item.production_assistant_id === state.user.id;
+  if (item.status === 'IN_PRODUCTION' && assignedAssistant) buttons.push('<button class="btn btn-primary" data-content-action="vendor-result">Upload Hasil Final</button>');
+  if (item.status === 'IN_PRODUCTION' && item.production_mode === 'INTERNAL' && !item.production_assistant_id && (state.user.role === 'COORDINATOR' || state.user.role === 'SUPER_ADMIN')) buttons.push(`<button class="btn btn-primary" data-content-action="submit-result">Selesaikan Produksi Internal</button>`);
+  const mayReviseSimple = item.created_by === state.user.id || assignedAssistant || (state.user.role === 'VENDOR' && item.vendor_id === state.user.vendorId);
   if (item.workflow_type === 'INSTANT' && item.status === 'REVISION_REQUIRED' && mayReviseSimple && has('content.simple_create')) buttons.push('<button class="btn btn-primary" data-content-action="simple-revision">Upload Versi Revisi</button>');
   const mayReviewSimple = state.user.role === 'SUPER_ADMIN' ||
     (state.user.role === 'COORDINATOR' && item.coordinator_id === state.user.id) ||
@@ -1306,7 +1323,10 @@ function bindDetailActions(item, data = {}) {
     const schedule = (data.schedules || []).find(row => row.id === button.dataset.editSchedule);
     if (schedule) showEditScheduleForm(item, schedule, data.schedules || []);
   }));
-  document.querySelectorAll('[data-publish-schedule]').forEach(button => button.addEventListener('click', () => showSchedulePublicationForm(item, button.dataset.publishSchedule)));
+  document.querySelectorAll('[data-publish-schedule]').forEach(button => button.addEventListener('click', () => {
+    const schedule = (data.schedules || []).find(row => row.id === button.dataset.publishSchedule);
+    if (schedule) showSchedulePublicationForm(item, schedule);
+  }));
   document.querySelectorAll('[data-cancel-approval]').forEach(button => button.addEventListener('click', () => cancelDirectorApproval(item, button.dataset.cancelApproval)));
   document.querySelectorAll('[data-copy-approval]').forEach(button => button.addEventListener('click', async () => {
     const url = new URL(button.dataset.copyApproval, window.location.origin).href;
@@ -1798,18 +1818,22 @@ async function showEditScheduleForm(item, schedule, schedules = []) {
   } catch (error) { toast(error.message, true); }
 }
 
-function showSchedulePublicationForm(item, scheduleId) {
+function showSchedulePublicationForm(item, schedule) {
   openModal('Catat Tayang Platform', `<form id="schedule-publication-form">
-    <div class="notice success">Jadwal lain tetap aktif. Status konten menjadi Selesai Tayang setelah semua platform selesai.</div>
-    <div class="form-grid" style="margin-top:16px"><label class="field full"><span>URL publikasi</span><input type="url" name="platformUrl" placeholder="https://..."></label><label class="field"><span>Waktu tayang</span><input type="datetime-local" name="publishedAt" value="${attr(toLocalDateTime(new Date().toISOString()))}"></label><label class="field"><span>Bukti</span><input type="file" name="file" accept="image/*,.pdf"></label><label class="field"><span>Reach</span><input type="number" min="0" name="reach" value="0"></label><label class="field"><span>Engagement</span><input type="number" min="0" name="engagement" value="0"></label></div>
-    <div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Batal</button><button type="submit" class="btn btn-success">Simpan Bukti</button></div>
+    <div class="notice success"><strong>${escapeHtml(schedule.channel_name)}</strong> · ${escapeHtml(item.title)}<br>Status konten menjadi Tayang setelah semua channel selesai.</div>
+    <div class="form-grid" style="margin-top:16px"><label class="check full"><input type="checkbox" name="confirmed" required><span>Sudah Tayang</span></label><label class="field full"><span>Tanggal dan jam tayang aktual (waktu perangkat) *</span><input type="datetime-local" name="publishedAt" required value="${attr(toLocalDateTime(new Date().toISOString()))}"></label></div>
+    <div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Batal</button><button type="submit" class="btn btn-success">Simpan Konfirmasi</button></div>
   </form>`, item.content_no);
   $('#schedule-publication-form [data-close-modal]').addEventListener('click', closeModal);
   $('#schedule-publication-form').addEventListener('submit', async event => {
     event.preventDefault(); setLoading(true);
     try {
-      await api(`/api/schedules/${scheduleId}/publish`, { method: 'POST', body: new FormData(event.currentTarget) });
-      toast('Bukti tayang platform disimpan.');
+      const form = new FormData(event.currentTarget);
+      if (!form.has('confirmed')) throw new Error('Centang Sudah Tayang.');
+      const publishedAt = new Date(form.get('publishedAt'));
+      if (!Number.isFinite(publishedAt.getTime())) throw new Error('Isi tanggal dan jam aktual tayang.');
+      await api(`/api/schedules/${schedule.id}/publish`, { method: 'POST', body: { confirmed: true, publishedAt: publishedAt.toISOString() } });
+      toast('Konfirmasi tayang disimpan.');
       await showContentDetail(item.id);
     } catch (error) { toast(error.message, true); }
     finally { setLoading(false); }
@@ -2424,10 +2448,13 @@ function auditTable(items) {
 }
 
 async function renderSettings() {
-  const data = await api('/api/settings');
-  const settings = data.settings;
-  page.innerHTML = `<div class="page-head"><div><h2>Pengaturan</h2><p>Identitas aplikasi, warna brand, zona waktu, dan logo perusahaan.</p></div></div>
-    <div class="grid-2"><form id="settings-form" class="card detail-section"><h3>Identitas & Tema</h3><div class="form-grid">
+  const [palette, data] = await Promise.all([
+    api('/api/settings/calendar-colors'),
+    state.user.role === 'SUPER_ADMIN' ? api('/api/settings') : Promise.resolve(null)
+  ]);
+  const settings = data?.settings;
+  page.innerHTML = `<div class="page-head"><div><h2>Pengaturan</h2><p>${settings ? 'Identitas aplikasi, tema, dan warna kalender.' : 'Kelola warna tahap di Kalender Konten.'}</p></div></div>
+    ${settings ? `<div class="grid-2"><form id="settings-form" class="card detail-section"><h3>Identitas & Tema</h3><div class="form-grid">
       <label class="field full"><span>Nama aplikasi</span><input name="appName" required value="${attr(settings.appName)}"></label>
       <label class="field full"><span>Nama perusahaan</span><input name="companyName" required value="${attr(settings.companyName)}"></label>
       <label class="field"><span>Warna AINET / utama</span><input type="color" name="primaryColor" value="${attr(settings.primaryColor)}"></label>
@@ -2435,8 +2462,11 @@ async function renderSettings() {
       <label class="field full"><span>Zona waktu</span><input name="timezone" value="${attr(settings.timezone)}"></label>
       <label class="field full"><span>Batas upload kolaborasi (MB)</span><input type="number" min="10" max="2048" name="maxCollaborationUploadMb" value="${attr(settings.maxCollaborationUploadMb || 500)}"><small>Berlaku untuk lampiran brief, video, dan hasil produksi. Default 500 MB.</small></label>
     </div><div class="actions" style="margin-top:16px"><button class="btn btn-primary" type="submit">Simpan Pengaturan</button></div></form>
-    <form id="logo-form" class="card detail-section"><h3>Logo Perusahaan</h3>${settings.logoUrl ? `<div class="asset-preview"><img src="${attr(settings.logoUrl)}" alt="Logo saat ini" style="max-width:80%;max-height:90px"></div>` : '<div class="asset-preview">AM</div>'}<label class="field" style="margin-top:16px"><span>Logo baru (PNG/JPG/WebP)</span><input type="file" name="file" required accept="image/*"></label><button class="btn btn-ghost" style="margin-top:14px" type="submit">Upload Logo</button></form></div>`;
-  $('#settings-form').addEventListener('submit', async event => {
+    <form id="logo-form" class="card detail-section"><h3>Logo Perusahaan</h3>${settings.logoUrl ? `<div class="asset-preview"><img src="${attr(settings.logoUrl)}" alt="Logo saat ini" style="max-width:80%;max-height:90px"></div>` : '<div class="asset-preview">AM</div>'}<label class="field" style="margin-top:16px"><span>Logo baru (PNG/JPG/WebP)</span><input type="file" name="file" required accept="image/*"></label><button class="btn btn-ghost" style="margin-top:14px" type="submit">Upload Logo</button></form></div>` : ''}
+    <form id="calendar-colors-form" class="card detail-section" style="margin-top:16px"><h3>Warna Kalender</h3><p class="muted">Warna tahap ini berlaku untuk semua pengguna.</p><div class="form-grid">
+    ${Object.entries(palette.colors).map(([status, color]) => `<label class="field"><span>${escapeHtml(calendarStageLabel(status))}</span><input type="color" name="${attr(status)}" value="${safeColor(color)}"></label>`).join('')}
+    </div><div class="actions" style="margin-top:16px"><button class="btn btn-primary" type="submit">Simpan Warna</button><button class="btn btn-ghost" type="button" id="reset-calendar-colors">Pulihkan Warna Bawaan</button></div></form>`;
+  $('#settings-form')?.addEventListener('submit', async event => {
     event.preventDefault(); setLoading(true);
     try {
       const result = await api('/api/settings', { method: 'PATCH', body: Object.fromEntries(new FormData(event.currentTarget).entries()) });
@@ -2444,11 +2474,24 @@ async function renderSettings() {
     } catch (error) { toast(error.message, true); }
     finally { setLoading(false); }
   });
-  $('#logo-form').addEventListener('submit', async event => {
+  $('#logo-form')?.addEventListener('submit', async event => {
     event.preventDefault(); setLoading(true);
     try { const result = await api('/api/settings/logo', { method: 'POST', body: new FormData(event.currentTarget) }); state.config.logoUrl = `${result.logoUrl}?v=${Date.now()}`; applyConfig(state.config); toast('Logo diperbarui.'); await renderSettings(); }
     catch (error) { toast(error.message, true); }
     finally { setLoading(false); }
+  });
+  const colorForm = $('#calendar-colors-form');
+  colorForm.addEventListener('submit', async event => {
+    event.preventDefault(); setLoading(true);
+    try {
+      await api('/api/settings/calendar-colors', { method: 'PATCH', body: { colors: Object.fromEntries(new FormData(colorForm)) } });
+      toast('Warna kalender disimpan untuk semua pengguna.');
+    } catch (error) { toast(error.message, true); }
+    finally { setLoading(false); }
+  });
+  $('#reset-calendar-colors').addEventListener('click', () => {
+    for (const [status, color] of Object.entries(palette.defaults)) colorForm.elements.namedItem(status).value = color;
+    toast('Warna bawaan dipilih. Klik Simpan Warna untuk menerapkan.');
   });
 }
 
@@ -2521,7 +2564,7 @@ function updateNotificationCount(count) {
 
 function contentTable(items, trashActions = false) {
   if (!items.length) return emptyState('Belum ada konten', 'Data yang sesuai filter belum tersedia.');
-  return `<div class="table-wrap"><table><thead><tr><th>Konten</th><th>Brand / Channel</th><th>Status</th><th>Vendor</th><th>Deadline</th><th>Prioritas</th>${trashActions ? '<th></th>' : ''}</tr></thead><tbody>${items.map(item => `<tr data-content-id="${attr(item.id)}"><td><span class="cell-title truncate">${escapeHtml(item.title)}</span><span class="cell-meta">${escapeHtml(item.content_no)} · ${escapeHtml(item.campaign || labelize(item.content_type))}</span></td><td><span class="brand-chip" style="background:${safeColor(item.brand_color)}">${escapeHtml(item.brand_code)}</span><span class="cell-meta truncate">${escapeHtml(item.channels.join(', ') || '-')}</span></td><td>${statusHtml(item.status, item.statusLabel)}</td><td>${escapeHtml(item.vendor_name || '-')}</td><td>${dateOnly(item.due_date)}<span class="cell-meta">${item.publish_at ? 'Tayang ' + dateTime(item.publish_at) : ''}</span></td><td>${priorityHtml(item.priority)}</td>${trashActions ? `<td><button class="btn btn-danger btn-small" type="button" data-trash-content="${attr(item.id)}" data-content-no="${attr(item.content_no)}" data-content-title="${attr(item.title)}">Hapus</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="table-wrap"><table><thead><tr><th>Konten</th><th>Brand</th><th>Channel</th><th>Status</th><th>Pelaksana</th><th>Deadline</th><th>Prioritas</th>${trashActions ? '<th></th>' : ''}</tr></thead><tbody>${items.map(item => `<tr data-content-id="${attr(item.id)}"><td><span class="cell-title truncate">${escapeHtml(item.title)}</span><span class="cell-meta">${escapeHtml(item.content_no)} · ${escapeHtml(item.campaign || labelize(item.content_type))}</span></td><td><span class="brand-chip" style="background:${safeColor(item.brand_color)}">${escapeHtml(item.brand_code)}</span></td><td>${escapeHtml(item.channels.join(', ') || '-')}</td><td>${statusHtml(item.status, item.statusLabel)}</td><td>${escapeHtml(item.production_assistant_name || item.vendor_name || '-')}</td><td>${dateOnly(item.due_date)}<span class="cell-meta">${item.publish_at ? 'Tayang ' + dateTime(item.publish_at) : ''}</span></td><td>${priorityHtml(item.priority)}</td>${trashActions ? `<td><button class="btn btn-danger btn-small" type="button" data-trash-content="${attr(item.id)}" data-content-no="${attr(item.content_no)}" data-content-title="${attr(item.title)}">Hapus</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 
 function pipelineCard(item) {
@@ -2542,7 +2585,7 @@ function calendarItemDate(item) {
   return String(item.publish_at || item.due_date || '').slice(0, 10);
 }
 
-function contentCalendar(items, cursor, selectedDate, today) {
+function contentCalendar(items, cursor, selectedDate, today, palette = {}) {
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   const startOffset = (first.getDay() + 6) % 7;
   const gridStart = new Date(first.getFullYear(), first.getMonth(), 1 - startOffset);
@@ -2558,28 +2601,24 @@ function contentCalendar(items, cursor, selectedDate, today) {
     const dayItems = grouped[key] || [];
     const outside = date.getMonth() !== cursor.getMonth();
     const classes = ['content-calendar-day', outside ? 'outside' : '', key === dateInput(today) ? 'today' : '', key === selectedDate ? 'selected' : ''].filter(Boolean).join(' ');
-    return `<div class="${classes}" data-calendar-date="${key}"><div class="content-calendar-date"><span>${date.getDate()}</span>${dayItems.length ? `<small>${dayItems.length}</small>` : ''}</div><div class="content-calendar-events">${dayItems.slice(0, 3).map(calendarEvent).join('')}${dayItems.length > 3 ? `<button class="calendar-more" type="button">+${dayItems.length - 3} lainnya</button>` : ''}</div></div>`;
+    return `<div class="${classes}" data-calendar-date="${key}"><div class="content-calendar-date"><span>${date.getDate()}</span>${dayItems.length ? `<small>${dayItems.length}</small>` : ''}</div><div class="content-calendar-events">${dayItems.slice(0, 3).map(item => calendarEvent(item, palette)).join('')}${dayItems.length > 3 ? `<button class="calendar-more" type="button">+${dayItems.length - 3} lainnya</button>` : ''}</div></div>`;
   }).join('');
   const selectedItems = grouped[selectedDate] || [];
   const selectedLabel = new Date(`${selectedDate}T12:00:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  return `<section class="card content-calendar-card"><header class="content-calendar-toolbar"><div><span class="eyebrow">Bulan</span><h3>${escapeHtml(monthLabel)}</h3></div><div class="actions"><button class="btn btn-ghost btn-small" type="button" data-calendar-nav="-1" aria-label="Bulan sebelumnya">‹</button><button class="btn btn-ghost btn-small" type="button" data-calendar-nav="today">Hari Ini</button><button class="btn btn-ghost btn-small" type="button" data-calendar-nav="1" aria-label="Bulan berikutnya">›</button></div></header><div class="calendar-status-legend">${[['new','Baru'],['production','Produksi'],['waiting','Menunggu Review'],['revision','Revisi'],['approved','Disetujui'],['scheduled','Terjadwal'],['published','Tayang']].map(([tone,label]) => `<span><i class="calendar-${tone}"></i>${label}</span>`).join('')}</div><div class="content-calendar-weekdays">${['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(day => `<span>${day}</span>`).join('')}</div><div class="content-calendar-grid">${days}</div></section>
+  return `<section class="card content-calendar-card"><header class="content-calendar-toolbar"><div><span class="eyebrow">Bulan</span><h3>${escapeHtml(monthLabel)}</h3></div><div class="actions"><button class="btn btn-ghost btn-small" type="button" data-calendar-nav="-1" aria-label="Bulan sebelumnya">‹</button><button class="btn btn-ghost btn-small" type="button" data-calendar-nav="today">Hari Ini</button><button class="btn btn-ghost btn-small" type="button" data-calendar-nav="1" aria-label="Bulan berikutnya">›</button></div></header><div class="calendar-status-legend">${Object.entries(palette).map(([status,color]) => `<span><i style="background:${safeColor(color)}"></i>${escapeHtml(calendarStageLabel(status))}</span>`).join('')}</div><div class="content-calendar-weekdays">${['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(day => `<span>${day}</span>`).join('')}</div><div class="content-calendar-grid">${days}</div></section>
     <section class="card calendar-agenda"><div class="card-head"><div><span class="eyebrow">Agenda terpilih</span><h3>${escapeHtml(selectedLabel)}</h3></div><span class="tag">${selectedItems.length} konten</span></div><div class="card-body">${selectedItems.length ? `<div class="calendar-list">${selectedItems.map(contentMiniRow).join('')}</div>` : emptyInline('Belum ada deadline atau jadwal publikasi pada tanggal ini.')}</div></section>`;
 }
 
-function calendarEvent(item) {
+function calendarEvent(item, palette) {
   const time = item.publish_at ? new Date(item.publish_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'Deadline';
-  return `<button class="content-calendar-event calendar-${calendarStatusTone(item.status)}" type="button" data-content-id="${attr(item.id)}" title="${attr(item.title)}"><span class="calendar-event-brand" style="background:${safeColor(item.brand_color)}"></span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(time)} · ${escapeHtml(item.brand_code)}</small></button>`;
+  return `<button class="content-calendar-event" style="--calendar-color:${safeColor(palette[item.status])}" type="button" data-content-id="${attr(item.id)}" title="${attr(item.title + ' · ' + calendarStageLabel(item.status))}"><span class="calendar-event-brand" style="background:${safeColor(item.brand_color)}"></span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(time)} · ${escapeHtml(item.brand_code)}</small></button>`;
 }
 
-function calendarStatusTone(status) {
-  if (['REQUESTED', 'BRIEFED', 'ASSIGNED'].includes(status)) return 'new';
-  if (status === 'IN_PRODUCTION') return 'production';
-  if (['DRAFT_SUBMITTED', 'IN_REVIEW', 'APPROVAL_PENDING'].includes(status)) return 'waiting';
-  if (status === 'REVISION_REQUIRED') return 'revision';
-  if (status === 'APPROVED') return 'approved';
-  if (status === 'SCHEDULED') return 'scheduled';
-  if (status === 'PUBLISHED') return 'published';
-  return 'new';
+function calendarStageLabel(status) {
+  return ({ REQUESTED: 'Konten Baru', BRIEFED: 'Brief Disiapkan', ASSIGNED: 'Ditugaskan', IN_PRODUCTION: 'Produksi',
+    DRAFT_SUBMITTED: 'Menunggu Review', IN_REVIEW: 'Review Koordinator', REVISION_REQUIRED: 'Perlu Revisi',
+    APPROVAL_PENDING: 'Approval Direksi', APPROVED: 'Disetujui', SCHEDULED: 'Terjadwal',
+    PUBLISHED: 'Tayang', CANCELLED: 'Dibatalkan' })[status] || status;
 }
 
 function bindContentOpeners(root) {

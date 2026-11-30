@@ -271,6 +271,7 @@ function installWorkflowV4(app, options) {
   app.post('/api/contents/:id/submit-result', authRequired, (req, res, next) => {
     try {
       const item = getContent(req.params.id, req.user);
+      if (item.production_assistant_id) throw new AppError('Asisten yang ditugaskan harus mengirim hasil melalui Upload Hasil Final.', 409);
       const internalProduction = item.production_mode === 'INTERNAL';
       if (internalProduction) {
         if (!isCoordinator(req.user) || (req.user.role === 'COORDINATOR' && item.coordinator_id !== req.user.id)) {
@@ -593,6 +594,10 @@ function installWorkflowV4(app, options) {
       })();
       if (decision === 'DIRECTOR') notifyUser(director.id, 'DIRECTOR_APPROVAL', `Approval ${approval.content_no}`, approval.title, `/contents/${approval.content_id}`);
       notifyUser(approval.created_by, `COORDINATOR_${decision}`, `${approval.content_no} · keputusan Koordinator`, note || (decision === 'DIRECTOR' ? `Diteruskan kepada ${director.name}` : approval.title), `/contents/${approval.content_id}`);
+      if (decision === 'REVISION') {
+        const assistantId = db.prepare('SELECT production_assistant_id FROM contents WHERE id=?').get(approval.content_id)?.production_assistant_id;
+        if (assistantId && assistantId !== approval.created_by) notifyUser(assistantId, 'COORDINATOR_REVISION', `Revisi ${approval.content_no}`, note, `/contents/${approval.content_id}`);
+      }
       if (decision === 'REVISION' && approval.vendor_id) {
         for (const vendorUser of db.prepare("SELECT id FROM users WHERE vendor_id=? AND role='VENDOR' AND active=1").all(approval.vendor_id)) {
           if (vendorUser.id !== approval.created_by) notifyUser(vendorUser.id, 'COORDINATOR_REVISION', `${approval.content_no} · revisi diperlukan`, note, `/contents/${approval.content_id}`);
@@ -695,6 +700,10 @@ function installWorkflowV4(app, options) {
       })();
       notifyUser(approval.created_by, decision === 'APPROVED' ? 'DIRECTOR_APPROVED' : 'DIRECTOR_REVISION', `${approval.content_no} ${decision === 'APPROVED' ? 'disetujui Direksi' : 'diminta revisi'}`, note || approval.title, `/contents/${approval.content_id}`);
       if (approval.coordinator_id !== approval.created_by) notifyUser(approval.coordinator_id, decision === 'APPROVED' ? 'DIRECTOR_APPROVED' : 'DIRECTOR_REVISION', `${approval.content_no} ${decision === 'APPROVED' ? 'disetujui Direksi' : 'diminta revisi'}`, note || approval.title, `/contents/${approval.content_id}`);
+      if (decision === 'REVISION') {
+        const assistantId = db.prepare('SELECT production_assistant_id FROM contents WHERE id=?').get(approval.content_id)?.production_assistant_id;
+        if (assistantId && assistantId !== approval.created_by) notifyUser(assistantId, 'DIRECTOR_REVISION', `Revisi Direksi ${approval.content_no}`, note, `/contents/${approval.content_id}`);
+      }
       if (decision === 'REVISION' && approval.vendor_id) {
         for (const user of db.prepare("SELECT id FROM users WHERE vendor_id=? AND role='VENDOR' AND active=1").all(approval.vendor_id)) {
           notifyUser(user.id, 'DIRECTOR_REVISION', `Revisi Direksi ${approval.content_no}`, note, `/contents/${approval.content_id}`);
@@ -840,15 +849,24 @@ function installWorkflowV4(app, options) {
       if (req.user.role !== 'SUPER_ADMIN' && (!['UPLOADER', 'ASSISTANT_COORDINATOR'].includes(req.user.role) || schedule.uploader_id !== req.user.id)) throw new AppError('Jadwal ini bukan tugas Anda.', 403);
       if (schedule.status !== 'SCHEDULED') throw new AppError('Jadwal sudah diproses.', 409);
       const platformUrl = cleanText(req.body.platformUrl, 1000);
-      if (!platformUrl && !req.file) throw new AppError('URL atau bukti tayang wajib diisi.');
+      const confirmed = req.body.confirmed === true;
+      let publishedAt = cleanText(req.body.publishedAt, 40);
+      if (confirmed) {
+        const date = new Date(publishedAt);
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(publishedAt) ||
+          !Number.isFinite(date.getTime()) || date.toISOString() !== publishedAt || date.getTime() > Date.now() + 60_000) {
+          throw new AppError('Isi tanggal dan jam aktual tayang yang valid.');
+        }
+      } else if (!platformUrl && !req.file) throw new AppError('Centang Sudah Tayang dan isi tanggal serta jam aktual.');
       const timestamp = nowIso();
+      publishedAt ||= timestamp;
       const proofPath = req.file ? path.join('proofs', req.file.filename) : null;
       const metrics = { reach: Number(req.body.reach || 0), impressions: Number(req.body.impressions || 0), engagement: Number(req.body.engagement || 0), leads: Number(req.body.leads || 0), notes: cleanText(req.body.metricsNotes, 1000) };
       db.transaction(() => {
         db.prepare(`UPDATE publication_schedules SET status='PUBLISHED',platform_url=?,published_at=?,proof_path=?,proof_name=?,proof_mime=?,metrics_json=?,updated_at=? WHERE id=?`)
-          .run(platformUrl || null, cleanText(req.body.publishedAt, 40) || timestamp, proofPath, req.file ? safeFilename(req.file.originalname) : null, req.file?.mimetype || null, JSON.stringify(metrics), timestamp, schedule.id);
+          .run(platformUrl || null, publishedAt, proofPath, req.file ? safeFilename(req.file.originalname) : null, req.file?.mimetype || null, JSON.stringify(metrics), timestamp, schedule.id);
         db.prepare(`INSERT INTO publication_proofs(id,content_id,channel_id,platform_url,published_at,file_path,original_name,mime_type,metrics_json,uploader_id,created_at)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(newId('prf'), item.id, schedule.channel_id, platformUrl || null, cleanText(req.body.publishedAt, 40) || timestamp, proofPath,
+          VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(newId('prf'), item.id, schedule.channel_id, platformUrl || null, publishedAt, proofPath,
           req.file ? safeFilename(req.file.originalname) : null, req.file?.mimetype || null, JSON.stringify(metrics), req.user.id, timestamp);
         const remaining = Number(db.prepare("SELECT COUNT(*) AS n FROM publication_schedules WHERE content_id=? AND status='SCHEDULED'").get(item.id).n);
         if (!remaining) {
@@ -856,7 +874,7 @@ function installWorkflowV4(app, options) {
           db.prepare("INSERT INTO workflow_events(id,content_id,from_status,to_status,action,note,actor_id,created_at) VALUES(?,?,'SCHEDULED','PUBLISHED','ALL_PLATFORMS_PUBLISHED',?,?,?)")
             .run(newId('evt'), item.id, 'Semua platform selesai', req.user.id, timestamp);
         }
-        recordAudit({ actorId: req.user.id, entityType: 'PUBLICATION_SCHEDULE', entityId: schedule.id, action: 'PUBLISH', after: { platformUrl }, ip: requestIp(req) });
+        recordAudit({ actorId: req.user.id, entityType: 'PUBLICATION_SCHEDULE', entityId: schedule.id, action: 'PUBLISH', after: { platformUrl, publishedAt, confirmed }, ip: requestIp(req) });
       })();
       notifyUser(item.coordinator_id, 'PLATFORM_PUBLISHED', `${item.content_no} tayang`, platformUrl || item.title, `/contents/${item.id}`);
       res.json({ ok: true });

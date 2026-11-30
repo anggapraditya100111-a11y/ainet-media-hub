@@ -10,7 +10,7 @@ const ROLE_LABELS = Object.freeze({
 const ROLE_PERMISSIONS = Object.freeze({
   SUPER_ADMIN: ['*'],
   COORDINATOR: [
-    'dashboard.view', 'calendar.view', 'content.view_all', 'content.create',
+    'dashboard.view', 'calendar.view', 'calendar.colors.manage', 'content.view_all', 'content.create',
     'content.simple_create',
     'content.edit', 'content.assign', 'content.discuss', 'content.review',
     'content.approve_production', 'content.request_director_approval', 'content.schedule',

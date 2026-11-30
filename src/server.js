@@ -28,7 +28,13 @@ const { installWorkflowV4 } = require('./workflow-v4');
 const { createAccessNotificationRelay } = require('./access-notifications');
 const { createGalleryThumbnails } = require('./gallery-thumbnails');
 
-const APP_VERSION = '0.18.0';
+const APP_VERSION = '0.19.0';
+const CALENDAR_DEFAULT_COLORS = Object.freeze({
+  REQUESTED: '#64748b', BRIEFED: '#0369a1', ASSIGNED: '#6366f1', IN_PRODUCTION: '#2563eb',
+  DRAFT_SUBMITTED: '#d97706', IN_REVIEW: '#b45309', REVISION_REQUIRED: '#dc2626',
+  APPROVAL_PENDING: '#db2777', APPROVED: '#16a34a', SCHEDULED: '#9333ea',
+  PUBLISHED: '#0d9488', CANCELLED: '#78716c'
+});
 const galleryThumbnails = createGalleryThumbnails(UPLOAD_DIR);
 const GALLERY_PAGE_SIZE = 24;
 const PORT = Number(process.env.PORT || 8094);
@@ -378,7 +384,7 @@ function serializeContent(row) {
   if (productionMode === 'INTERNAL' && row.status === 'REVISION_REQUIRED') statusLabel = 'Revisi Internal';
   if (row.workflow_type === 'INSTANT') {
     statusLabel = ({
-      IN_PRODUCTION: row.production_mode === 'VENDOR' ? 'Menunggu Hasil Vendor' : 'Produksi Internal',
+      IN_PRODUCTION: row.production_mode === 'VENDOR' ? 'Menunggu Hasil Vendor' : row.production_assistant_id ? 'Menunggu Hasil Asisten' : 'Produksi Internal',
       DRAFT_SUBMITTED: 'Menunggu Review', REVISION_REQUIRED: 'Perlu Revisi',
       APPROVAL_PENDING: 'Menunggu Direksi', APPROVED: 'Disetujui',
       SCHEDULED: 'Terjadwal', PUBLISHED: 'Sudah Tayang', CANCELLED: 'Dibatalkan'
@@ -401,7 +407,7 @@ function serializeContent(row) {
 
 const CONTENT_SELECT = `
   SELECT c.*, b.code AS brand_code, b.name AS brand_name, b.color AS brand_color,
-    v.name AS vendor_name, creator.name AS created_by_name,
+    v.name AS vendor_name, creator.name AS created_by_name, producer.name AS production_assistant_name,
     coordinator.name AS coordinator_name, reviewer.name AS reviewer_name,
     approver.name AS approver_name, uploader.name AS uploader_name, deleted_user.name AS deleted_by_name,
     (SELECT group_concat(ch.name, '||') FROM content_channels cc JOIN channels ch ON ch.id=cc.channel_id WHERE cc.content_id=c.id) AS channel_names,
@@ -412,6 +418,7 @@ const CONTENT_SELECT = `
   JOIN brands b ON b.id=c.brand_id
   LEFT JOIN vendors v ON v.id=c.vendor_id
   LEFT JOIN users creator ON creator.id=c.created_by
+  LEFT JOIN users producer ON producer.id=c.production_assistant_id
   LEFT JOIN users coordinator ON coordinator.id=c.coordinator_id
   LEFT JOIN users reviewer ON reviewer.id=c.reviewer_id
   LEFT JOIN users approver ON approver.id=c.approver_id
@@ -424,11 +431,11 @@ function contentVisibility(user, alias = 'c', includeDeleted = false) {
   else if (user.role === 'VENDOR') access = { sql: `${alias}.vendor_id=?`, params: [user.vendorId || '__none__'] };
   else if (user.role === 'UPLOADER') access = { sql: `(${alias}.uploader_id=? OR EXISTS (SELECT 1 FROM publication_schedules ps WHERE ps.content_id=${alias}.id AND ps.uploader_id=?))`, params: [user.id, user.id] };
   else if (user.role === 'ASSISTANT_COORDINATOR') access = {
-    sql: `(${alias}.created_by=? OR ${alias}.uploader_id=? OR EXISTS (SELECT 1 FROM publication_schedules ps WHERE ps.content_id=${alias}.id AND ps.uploader_id=?) OR EXISTS (
+    sql: `(${alias}.created_by=? OR ${alias}.production_assistant_id=? OR ${alias}.uploader_id=? OR EXISTS (SELECT 1 FROM publication_schedules ps WHERE ps.content_id=${alias}.id AND ps.uploader_id=?) OR (${alias}.production_assistant_id IS NULL AND EXISTS (
       SELECT 1 FROM coordinator_assistant_delegations cad
       WHERE cad.assistant_id=? AND cad.coordinator_id=${alias}.coordinator_id AND cad.active=1
-        AND (cad.expires_at IS NULL OR cad.expires_at>?)))`,
-    params: [user.id, user.id, user.id, user.id, nowIso()]
+        AND (cad.expires_at IS NULL OR cad.expires_at>?))))`,
+    params: [user.id, user.id, user.id, user.id, user.id, nowIso()]
   };
   else access = { sql: `${alias}.created_by=?`, params: [user.id] };
   return includeDeleted ? access : { sql: `(${access.sql}) AND ${alias}.deleted_at IS NULL`, params: access.params };
@@ -476,7 +483,7 @@ function mayReviewSimpleContent(user, item) {
 
 function isUploadTaskOnly(user, item) {
   if (user.role === 'UPLOADER') return true;
-  if (user.role !== 'ASSISTANT_COORDINATOR' || item.created_by === user.id ||
+  if (user.role !== 'ASSISTANT_COORDINATOR' || item.created_by === user.id || item.production_assistant_id === user.id ||
       hasAssistantDelegation(user, item.coordinator_id, 'REVIEW_VENDOR')) return false;
   return Boolean(item.uploader_id === user.id ||
     db.prepare('SELECT id FROM publication_schedules WHERE content_id=? AND uploader_id=? LIMIT 1').get(item.id, user.id));
@@ -888,17 +895,23 @@ app.get('/api/contents', authRequired, (req, res) => {
     params.push(...statuses);
   }
   if (req.query.brandId) { conditions.push('c.brand_id=?'); params.push(String(req.query.brandId)); }
+  if (req.query.channelId) {
+    conditions.push('EXISTS (SELECT 1 FROM content_channels cc WHERE cc.content_id=c.id AND cc.channel_id=?)');
+    params.push(String(req.query.channelId));
+  }
   if (req.query.vendorId) { conditions.push('c.vendor_id=?'); params.push(String(req.query.vendorId)); }
   if (req.query.workflowType) { conditions.push('c.workflow_type=?'); params.push(String(req.query.workflowType)); }
   if (req.query.from) { conditions.push("COALESCE(c.publish_at,c.due_date||'T00:00:00')>=?"); params.push(String(req.query.from)); }
   if (req.query.to) { conditions.push("COALESCE(c.publish_at,c.due_date||'T23:59:59')<=?"); params.push(String(req.query.to)); }
   if (req.query.q) {
-    conditions.push('(c.title LIKE ? OR c.content_no LIKE ? OR c.campaign LIKE ?)');
+    conditions.push('(c.title LIKE ? OR c.content_no LIKE ? OR c.campaign LIKE ? OR b.code LIKE ? OR b.name LIKE ?)');
     const query = `%${cleanText(req.query.q, 100)}%`;
-    params.push(query, query, query);
+    params.push(query, query, query, query, query);
   }
   const limit = Math.max(1, Math.min(250, toInteger(req.query.limit, 100)));
-  const rows = db.prepare(`${CONTENT_SELECT} WHERE ${conditions.join(' AND ')} ORDER BY c.updated_at DESC LIMIT ?`)
+  const orderBy = req.query.sort === 'brandAsc' ? 'b.code COLLATE NOCASE ASC, c.updated_at DESC' :
+    req.query.sort === 'brandDesc' ? 'b.code COLLATE NOCASE DESC, c.updated_at DESC' : 'c.updated_at DESC';
+  const rows = db.prepare(`${CONTENT_SELECT} WHERE ${conditions.join(' AND ')} ORDER BY ${orderBy}, c.id DESC LIMIT ?`)
     .all(...params, limit).map(serializeContent);
   res.json({ items: rows });
 });
@@ -1211,6 +1224,7 @@ app.post('/api/contents/:id/coordinator-decision', authRequired, (req, res, next
       notifyUser(director.id, 'DIRECTOR_APPROVAL', `Approval ${item.content_no}`, item.title, link);
     } else if (decision === 'REVISION') {
       if (item.created_by && item.created_by !== req.user.id) notifyUser(item.created_by, 'COORDINATOR_REVISION', `${item.content_no} · revisi diperlukan`, note, link);
+      if (item.production_assistant_id) notifyUser(item.production_assistant_id, 'COORDINATOR_REVISION', `${item.content_no} · revisi diperlukan`, note, link);
       if (item.production_mode === 'VENDOR') notifyVendor(item.vendor_id, 'COORDINATOR_REVISION', `${item.content_no} · revisi diperlukan`, note, link);
     } else {
       if (item.created_by && item.created_by !== req.user.id) notifyUser(item.created_by, 'COORDINATOR_APPROVED', `${item.content_no} disetujui`, item.title, link);
@@ -1224,18 +1238,25 @@ app.post('/api/contents/:id/coordinator-decision', authRequired, (req, res, next
   } catch (error) { next(error); }
 });
 
-app.post('/api/vendor-tasks', authRequired, simpleContentUpload.single('referenceFile'), (req, res, next) => {
+app.post(['/api/vendor-tasks', '/api/production-tasks'], authRequired, simpleContentUpload.single('referenceFile'), (req, res, next) => {
   try {
-    if (!['SUPER_ADMIN', 'COORDINATOR'].includes(req.user.role)) throw new AppError('Hanya Koordinator yang dapat membuat tugas Vendor.', 403);
+    if (!['SUPER_ADMIN', 'COORDINATOR'].includes(req.user.role)) throw new AppError('Hanya Koordinator atau Super Admin yang dapat membuat tugas produksi.', 403);
     const coordinatorId = req.user.role === 'COORDINATOR' ? req.user.id : requiredText(req.body.coordinatorId, 'Koordinator', 100);
     const coordinator = db.prepare("SELECT id,name,approval_pin_hash,approval_pin_salt FROM users WHERE id=? AND role='COORDINATOR' AND active=1").get(coordinatorId);
     if (!coordinator) throw new AppError('Pilih Koordinator aktif.');
     if (!coordinator.approval_pin_hash || !coordinator.approval_pin_salt) {
       throw new AppError(`${coordinator.name} belum membuat PIN approval melalui menu Profil.`, 409);
     }
-    const vendorId = requiredText(req.body.vendorId, 'Vendor', 100);
-    const vendor = db.prepare("SELECT id,name FROM vendors WHERE id=? AND status='ACTIVE'").get(vendorId);
-    if (!vendor) throw new AppError('Pilih Vendor aktif.');
+    const target = req.path === '/api/vendor-tasks' ? 'VENDOR' : req.body.assigneeType;
+    if (!['VENDOR', 'ASSISTANT'].includes(target)) throw new AppError('Pilih jenis penugasan.');
+    const internal = target === 'ASSISTANT';
+    const assignee = internal
+      ? db.prepare("SELECT id,name FROM users WHERE id=? AND role='ASSISTANT_COORDINATOR' AND active=1").get(requiredText(req.body.assistantId, 'Asisten', 100))
+      : db.prepare("SELECT id,name FROM vendors WHERE id=? AND status='ACTIVE'").get(requiredText(req.body.vendorId, 'Vendor', 100));
+    if (!assignee) throw new AppError(internal ? 'Pilih Asisten Koordinator aktif.' : 'Pilih Vendor aktif.');
+    const vendorId = internal ? null : assignee.id;
+    const assistantId = internal ? assignee.id : null;
+    const action = internal ? 'CREATE_ASSISTANT_TASK' : 'CREATE_SIMPLE_VENDOR_TASK';
     const brandId = requiredText(req.body.brandId, 'Brand', 100);
     if (!db.prepare('SELECT id FROM brands WHERE id=? AND active=1').get(brandId)) throw new AppError('Brand tidak valid.');
     const instruction = requiredText(req.body.instruction, 'Instruksi singkat', 2000);
@@ -1247,10 +1268,10 @@ app.post('/api/vendor-tasks', authRequired, simpleContentUpload.single('referenc
     db.transaction(() => {
       db.prepare(`INSERT INTO contents(
         id,content_no,title,description,brief,brand_id,category,content_type,approval_level,production_mode,workflow_type,
-        proposal_origin,brief_review_status,status,priority,due_date,reference_urls_json,coordinator_id,vendor_id,created_by,created_at,updated_at
-      ) VALUES(?,?,?,?,?,?,'FINAL_CONTENT','SOCIAL_POST','REGULAR','VENDOR','INSTANT','COORDINATOR','NONE','IN_PRODUCTION','NORMAL',?,?,?,?,?,?,?)`).run(
-        id, contentNo, title, instruction, instruction, brandId, cleanText(req.body.dueDate, 20) || null,
-        JSON.stringify(references), coordinatorId, vendorId, req.user.id, timestamp, timestamp
+        proposal_origin,brief_review_status,status,priority,due_date,reference_urls_json,coordinator_id,vendor_id,production_assistant_id,created_by,created_at,updated_at
+      ) VALUES(?,?,?,?,?,?,'FINAL_CONTENT','SOCIAL_POST','REGULAR',?,'INSTANT','COORDINATOR','NONE','IN_PRODUCTION','NORMAL',?,?,?,?,?,?,?,?)`).run(
+        id, contentNo, title, instruction, instruction, brandId, internal ? 'INTERNAL' : 'VENDOR', cleanText(req.body.dueDate, 20) || null,
+        JSON.stringify(references), coordinatorId, vendorId, assistantId, req.user.id, timestamp, timestamp
       );
       if (req.file) {
         const relativePath = path.join('drafts', req.file.filename);
@@ -1259,11 +1280,12 @@ app.post('/api/vendor-tasks', authRequired, simpleContentUpload.single('referenc
           req.file.mimetype, req.file.size, checksum(fs.readFileSync(req.file.path)), req.user.id, timestamp);
       }
       db.prepare(`INSERT INTO workflow_events(id,content_id,from_status,to_status,action,note,actor_id,created_at)
-        VALUES(?,?,NULL,'IN_PRODUCTION','CREATE_SIMPLE_VENDOR_TASK',?,?,?)`).run(newId('evt'), id, `Tugas diberikan kepada ${vendor.name}`, req.user.id, timestamp);
-      recordAudit({ actorId: req.user.id, entityType: 'CONTENT', entityId: id, action: 'CREATE_SIMPLE_VENDOR_TASK',
-        after: { contentNo, title, vendorId, coordinatorId, dueDate: cleanText(req.body.dueDate, 20) || null }, ip: requestIp(req) });
+        VALUES(?,?,NULL,'IN_PRODUCTION',?,?,?,?)`).run(newId('evt'), id, action, `Tugas diberikan kepada ${assignee.name}`, req.user.id, timestamp);
+      recordAudit({ actorId: req.user.id, entityType: 'CONTENT', entityId: id, action,
+        after: { contentNo, title, vendorId, assistantId, coordinatorId, dueDate: cleanText(req.body.dueDate, 20) || null }, ip: requestIp(req) });
     })();
-    notifyVendor(vendorId, 'SIMPLE_VENDOR_TASK', `Tugas baru ${contentNo}`, title, `/contents/${id}`);
+    if (internal) notifyUser(assistantId, 'ASSISTANT_PRODUCTION_TASK', `Tugas baru ${contentNo}`, title, `/contents/${id}`);
+    else notifyVendor(vendorId, 'SIMPLE_VENDOR_TASK', `Tugas baru ${contentNo}`, title, `/contents/${id}`);
     res.status(201).json({ item: getContent(id, req.user) });
   } catch (error) { removeUpload(req.file); next(error); }
 });
@@ -1333,21 +1355,23 @@ app.patch('/api/simple-contents/:id', authRequired, (req, res, next) => {
       notifyVendor(updated.vendor_id, 'SIMPLE_TASK_UPDATED', `Tugas diperbarui ${item.content_no}`, updated.title, `/contents/${item.id}`);
       if (item.vendor_id && item.vendor_id !== updated.vendor_id) notifyVendor(item.vendor_id, 'SIMPLE_TASK_REASSIGNED', `Penugasan berubah ${item.content_no}`, `${item.title} dialihkan ke Vendor lain.`, `/contents/${item.id}`);
     }
-    else if (item.created_by && item.created_by !== req.user.id) notifyUser(item.created_by, 'SIMPLE_TASK_UPDATED', `Tugas diperbarui ${item.content_no}`, updated.title, `/contents/${item.id}`);
+    else if (item.production_assistant_id || (item.created_by && item.created_by !== req.user.id)) notifyUser(item.production_assistant_id || item.created_by, 'SIMPLE_TASK_UPDATED', `Tugas diperbarui ${item.content_no}`, updated.title, `/contents/${item.id}`);
     res.json({ item: updated });
   } catch (error) { next(error); }
 });
 
-app.post('/api/vendor-tasks/:id/result', authRequired, simpleResultFields, (req, res, next) => {
+app.post(['/api/vendor-tasks/:id/result', '/api/production-tasks/:id/result'], authRequired, simpleResultFields, (req, res, next) => {
   try {
     const finalFile = requestFile(req, 'file');
     const coverFile = requestFile(req, 'coverFile');
     validateCoverFile(coverFile);
     const item = getContent(req.params.id, req.user);
-    if (req.user.role !== 'VENDOR' || !req.user.vendorId || item.vendor_id !== req.user.vendorId) {
-      throw new AppError('Tugas ini tidak diberikan kepada Vendor Anda.', 403);
-    }
-    if (item.workflow_type !== 'INSTANT' || item.production_mode !== 'VENDOR') throw new AppError('Tugas Vendor tidak valid.', 409);
+    const isAssistant = req.user.role === 'ASSISTANT_COORDINATOR' && item.production_mode === 'INTERNAL' && item.production_assistant_id === req.user.id;
+    const isVendor = req.user.role === 'VENDOR' && req.user.vendorId && item.production_mode === 'VENDOR' && item.vendor_id === req.user.vendorId;
+    if (!isAssistant && !isVendor) throw new AppError('Tugas produksi ini tidak diberikan kepada Anda.', 403);
+    if (item.workflow_type !== 'INSTANT') throw new AppError('Tugas produksi tidak valid.', 409);
+    const producer = isAssistant ? 'Asisten' : 'Vendor';
+    const action = isAssistant ? 'SUBMIT_ASSISTANT_RESULT' : 'SUBMIT_SIMPLE_VENDOR_RESULT';
     if (item.status !== 'IN_PRODUCTION') throw new AppError('Hasil hanya dapat dikirim pada tugas yang sedang dikerjakan.', 409);
     if (!finalFile) throw new AppError('File final wajib dipilih.');
     const versionNumber = Number(db.prepare('SELECT COALESCE(MAX(version_number),0)+1 AS n FROM content_versions WHERE content_id=?').get(item.id).n);
@@ -1361,7 +1385,7 @@ app.post('/api/vendor-tasks/:id/result', authRequired, simpleResultFields, (req,
       db.prepare(`INSERT INTO content_versions(id,content_id,version_number,file_path,original_name,mime_type,file_size,cover_file_path,cover_original_name,cover_mime_type,cover_file_size,cover_checksum,caption,change_note,submitted_by,created_at)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(newId('ver'), item.id, versionNumber, relativePath, originalName, finalFile.mimetype, finalFile.size,
         cover?.filePath || null, cover?.originalName || null, cover?.mimeType || null, cover?.fileSize || null, cover?.checksum || null,
-        cleanText(req.body.caption, 5000), cleanText(req.body.changeNote, 1000) || 'Hasil final Vendor', req.user.id, timestamp);
+        cleanText(req.body.caption, 5000), cleanText(req.body.changeNote, 1000) || `Hasil final ${producer}`, req.user.id, timestamp);
       db.prepare(`INSERT INTO collaboration_files(id,content_id,phase,version_number,file_path,original_name,mime_type,file_size,file_role,checksum,uploaded_by,is_final,created_at)
         VALUES(?,?,'PRODUCTION_RESULT',?,?,?,?,?,'MAIN',?,?,1,?)`).run(fileId, item.id, versionNumber, relativePath, originalName,
         finalFile.mimetype, finalFile.size, checksum(fs.readFileSync(finalFile.path)), req.user.id, timestamp);
@@ -1384,12 +1408,12 @@ app.post('/api/vendor-tasks/:id/result', authRequired, simpleResultFields, (req,
       db.prepare('DELETE FROM content_upload_files WHERE content_id=?').run(item.id);
       coordinatorApproval = replaceCoordinatorApprovalLink({ contentId: item.id, coordinatorId: item.coordinator_id, fileIds, createdBy: req.user.id });
       db.prepare(`INSERT INTO workflow_events(id,content_id,from_status,to_status,action,note,actor_id,created_at)
-        VALUES(?,?,'IN_PRODUCTION','DRAFT_SUBMITTED','SUBMIT_SIMPLE_VENDOR_RESULT',?,?,?)`).run(newId('evt'), item.id,
-        cleanText(req.body.changeNote, 1000) || 'Hasil final Vendor dikirim', req.user.id, timestamp);
-      recordAudit({ actorId: req.user.id, entityType: 'CONTENT_VERSION', entityId: item.id, action: 'SUBMIT_SIMPLE_VENDOR_RESULT',
+        VALUES(?,?,'IN_PRODUCTION','DRAFT_SUBMITTED',?,?,?,?)`).run(newId('evt'), item.id, action,
+        cleanText(req.body.changeNote, 1000) || `Hasil final ${producer} dikirim`, req.user.id, timestamp);
+      recordAudit({ actorId: req.user.id, entityType: 'CONTENT_VERSION', entityId: item.id, action,
         after: { versionNumber, originalName, size: finalFile.size, cover: cover?.originalName || null }, ip: requestIp(req) });
     })();
-    notifyUser(item.coordinator_id, 'SIMPLE_VENDOR_RESULT', `Hasil Vendor ${item.content_no}`, `${req.user.name} mengirim ${item.title} untuk review.`, `/contents/${item.id}`);
+    notifyUser(item.coordinator_id, isAssistant ? 'RESULT_SUBMITTED' : 'SIMPLE_VENDOR_RESULT', `Hasil ${producer} ${item.content_no}`, `${req.user.name} mengirim ${item.title} untuk review.`, `/contents/${item.id}`);
     res.status(201).json({ item: getContent(item.id, req.user), versionNumber, approvalUrl: coordinatorApproval.url });
   } catch (error) { removeRequestUploads(req); next(error); }
 });
@@ -1402,7 +1426,8 @@ function submitSimpleContentRevision(req, res, next) {
     if (!hasPermission(req.user, 'content.simple_create') && !hasPermission(req.user, 'content.instant_create')) throw new AppError('Anda tidak dapat mengirim revisi konten.', 403);
     const item = getContent(req.params.id, req.user);
     const assignedVendor = req.user.role === 'VENDOR' && req.user.vendorId && item.production_mode === 'VENDOR' && item.vendor_id === req.user.vendorId;
-    if (item.workflow_type !== 'INSTANT' || (item.created_by !== req.user.id && !assignedVendor)) throw new AppError('Konten ini bukan unggahan atau tugas Anda.', 403);
+    const assignedAssistant = req.user.role === 'ASSISTANT_COORDINATOR' && item.production_assistant_id === req.user.id;
+    if (item.workflow_type !== 'INSTANT' || (item.created_by !== req.user.id && !assignedVendor && !assignedAssistant)) throw new AppError('Konten ini bukan unggahan atau tugas Anda.', 403);
     if (item.status !== 'REVISION_REQUIRED') throw new AppError('Revisi hanya dapat dikirim ketika diminta Koordinator.', 409);
     if (!finalFile) throw new AppError('File revisi wajib dipilih.');
     const versionNumber = Number(db.prepare('SELECT COALESCE(MAX(version_number),0)+1 AS n FROM content_versions WHERE content_id=?').get(item.id).n);
@@ -2033,7 +2058,34 @@ app.get('/api/calendar', authRequired, permissionRequired('calendar.view'), (req
   const rows = db.prepare(`${CONTENT_SELECT} WHERE ${visibility.sql}
     AND COALESCE(substr(c.publish_at,1,10),c.due_date) BETWEEN ? AND ?
     ORDER BY COALESCE(c.publish_at,c.due_date)`).all(...visibility.params, from, to).map(serializeContent);
-  res.json({ items: rows, from, to });
+  res.json({ items: rows, from, to, palette: calendarPalette().colors });
+});
+
+function calendarPalette() {
+  const stored = jsonObject(getSetting('CALENDAR_COLORS', '{}'), {}) || {};
+  const defaults = CALENDAR_DEFAULT_COLORS;
+  const colors = Object.fromEntries(Object.entries(defaults).map(([status, color]) =>
+    [status, /^#[0-9a-f]{6}$/i.test(stored[status] || '') ? stored[status] : color]));
+  return { colors, defaults };
+}
+
+app.get('/api/settings/calendar-colors', authRequired, permissionRequired('calendar.colors.manage'), (_req, res) => res.json(calendarPalette()));
+app.patch('/api/settings/calendar-colors', authRequired, permissionRequired('calendar.colors.manage'), (req, res, next) => {
+  try {
+    const before = calendarPalette().colors;
+    const { colors, reset } = req.body || {};
+    if (reset !== true && (!colors || typeof colors !== 'object' || Array.isArray(colors) || !Object.keys(colors).length ||
+      Object.entries(colors).some(([status, color]) => !Object.hasOwn(CALENDAR_DEFAULT_COLORS, status) ||
+        typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)))) {
+      throw new AppError('Warna kalender atau tahap tidak valid.');
+    }
+    const updated = reset === true ? CALENDAR_DEFAULT_COLORS : { ...before, ...colors };
+    db.transaction(() => {
+      setSetting('CALENDAR_COLORS', JSON.stringify(updated), req.user.id);
+      recordAudit({ actorId: req.user.id, entityType: 'SETTINGS', action: 'UPDATE_CALENDAR_COLORS', before, after: updated, ip: requestIp(req) });
+    })();
+    res.json(calendarPalette());
+  } catch (error) { next(error); }
 });
 
 const RAW_FOOTAGE_CATEGORIES = Object.freeze([

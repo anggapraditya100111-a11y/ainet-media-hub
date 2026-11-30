@@ -601,6 +601,10 @@ function initDatabase() {
   migrateApprovalSecurityAndReferences();
   migrateSimpleContentLibrary();
   migrateAssistantCoordinatorRole();
+  if (!db.prepare('PRAGMA table_info(contents)').all().some(column => column.name === 'production_assistant_id')) {
+    db.exec('ALTER TABLE contents ADD COLUMN production_assistant_id TEXT REFERENCES users(id)');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_content_production_assistant ON contents(production_assistant_id)');
   migrateWorkflowV4();
   migrateSocialMediaCovers();
   migrateCoordinatorReviewFiles();

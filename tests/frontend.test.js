@@ -131,17 +131,35 @@ test('mode mobile menyediakan pola aplikasi Android dan PWA', () => {
 });
 
 test('kalender konten memakai tampilan bulanan dan agenda mobile', () => {
-  assert.match(app, /function contentCalendar\(items, cursor, selectedDate, today\)/);
+  assert.match(app, /function contentCalendar\(items, cursor, selectedDate, today, palette/);
   assert.match(app, /content-calendar-grid/);
   assert.match(app, /data-calendar-nav="today"/);
   assert.match(app, /Agenda terpilih/);
   assert.match(css, /\.content-calendar-grid/);
   assert.match(css, /\.content-calendar-event/);
-  assert.match(app, /function calendarStatusTone\(status\)/);
+  assert.match(app, /function calendarStageLabel\(status\)/);
   assert.match(app, /Menunggu Review/);
   assert.match(css, /\.calendar-status-legend/);
-  assert.match(css, /\.content-calendar-event\.calendar-approved/);
-  assert.match(css, /\.content-calendar-event\.calendar-published/);
+  assert.match(app, /APPROVAL_PENDING: 'Approval Direksi'/);
+  assert.match(css, /var\(--calendar-color\)/);
+});
+
+test('setiap role masuk ke halaman kerja tanpa menu Dashboard', () => {
+  const element = { addEventListener() {} };
+  const context = vm.createContext({
+    window: element,
+    document: { ...element, querySelector: () => element, querySelectorAll: () => [] }
+  });
+  vm.runInContext(app, context);
+  assert.equal(vm.runInContext("Object.values(ROLE_MENUS).flat().some(menu => menu[1] === 'dashboard')", context), false);
+  for (const [role, expected] of [['SUPER_ADMIN','contents'], ['COORDINATOR','contents'], ['ASSISTANT_COORDINATOR','contents'], ['VENDOR','contents'], ['UPLOADER','ready'], ['MANAGEMENT','approval-queue']]) {
+    assert.equal(vm.runInContext(`state.user = { role: ${JSON.stringify(role)} }; homePage()`, context), expected);
+  }
+  assert.match(app, /<th>Brand<\/th><th>Channel<\/th>/);
+  const publishForm = app.slice(app.indexOf('function showSchedulePublicationForm('), app.indexOf('function showDraftForm('));
+  assert.match(publishForm, /name="confirmed" required/);
+  assert.match(publishForm, /type="datetime-local"/);
+  assert.doesNotMatch(publishForm, /name="(platformUrl|file|reach|engagement)"/);
 });
 
 test('cover media sosial menjadi file pendamping terpisah', () => {
@@ -235,9 +253,9 @@ test('alur konten sederhana tersedia untuk internal dan vendor dengan revisi ser
   assert.match(app, /'contents', 'Konten Saya'/);
   assert.match(app, /function renderContents\(\)/);
   assert.match(app, /Upload Konten Jadi/);
-  assert.match(app, /Buat Tugas Vendor/);
+  assert.match(app, /Buat Tugas/);
   assert.match(app, /function showVendorTaskForm\(\)/);
-  assert.match(app, /\/api\/vendor-tasks/);
+  assert.match(app, /\/api\/production-tasks/);
   assert.match(app, /Upload Hasil Final/);
   assert.match(app, /\/api\/simple-contents/);
   assert.match(app, /Produksi Vendor/);

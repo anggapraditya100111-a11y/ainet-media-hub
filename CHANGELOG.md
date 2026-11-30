@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.0 — 2026-11-30
+
+- Memisahkan kolom dan filter Brand/Channel serta mendukung pencarian dan pengurutan berdasarkan brand.
+- Mengganti Dashboard dengan halaman kerja awal sesuai role.
+- Koordinator dapat menugaskan produksi kepada Vendor atau Asisten Koordinator, dengan review tetap pada Koordinator.
+- Petugas Upload mengonfirmasi waktu tayang per channel tanpa mengunggah bukti; riwayat lama tetap tersedia.
+- Koordinator dan Super Admin dapat mengatur warna kalender bersama untuk masing-masing status.
+
 ## 0.18.0 — 2026-11-25
 
 - Membatasi Media Library dan Raw Footage menjadi 24 kartu per halaman tanpa mengubah filter atau alur pemilihan referensi.
