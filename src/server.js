@@ -28,7 +28,7 @@ const { installWorkflowV4 } = require('./workflow-v4');
 const { createAccessNotificationRelay } = require('./access-notifications');
 const { createGalleryThumbnails } = require('./gallery-thumbnails');
 
-const APP_VERSION = '0.20.0';
+const APP_VERSION = '0.20.1';
 const CALENDAR_DEFAULT_COLORS = Object.freeze({
   REQUESTED: '#64748b', BRIEFED: '#0369a1', ASSIGNED: '#6366f1', IN_PRODUCTION: '#2563eb',
   DRAFT_SUBMITTED: '#d97706', IN_REVIEW: '#b45309', REVISION_REQUIRED: '#dc2626',
@@ -885,6 +885,39 @@ app.get('/api/dashboard', authRequired, (req, res) => {
   });
 });
 
+// Read-only New workspace. Count every visible active record before slicing the selected tab.
+const { workTabs, workCategory } = require('./new-work');
+app.get('/api/new/work', authRequired, (req, res) => {
+  const user = req.user;
+  const visibility = contentVisibility(user);
+  const reviewCoordinators = new Set(user.role === 'ASSISTANT_COORDINATOR'
+    ? assistantDelegations(user.id).filter(row => row.permissions.includes('REVIEW_VENDOR')).map(row => row.coordinator_id) : []);
+  const tabs = workTabs(user, reviewCoordinators);
+  const counts = Object.fromEntries(tabs.map(([key]) => [key, 0]));
+  const selected = String(req.query.tab || 'all');
+  const tab = tabs.some(([key]) => key === selected) ? selected : 'all';
+  const limit = Math.max(1, Math.min(100, toInteger(req.query.limit, 40)));
+  const offset = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, toInteger(req.query.offset, 0)));
+  const rows = db.prepare(`SELECT c.id,c.status,c.created_by,c.coordinator_id,c.production_assistant_id,c.vendor_id,
+    c.production_mode,c.proposal_origin,c.brief_review_status,c.approver_id,
+    EXISTS(SELECT 1 FROM publication_schedules ps WHERE ps.content_id=c.id AND ps.uploader_id=? AND ps.status='SCHEDULED') AS pendingUploadsForMe
+    FROM contents c WHERE ${visibility.sql} AND c.status NOT IN ('PUBLISHED','CANCELLED')
+    ORDER BY c.updated_at DESC,c.id DESC`).all(user.id,...visibility.params);
+  let all = 0;
+  const matching = [];
+  for (const row of rows) {
+    const key = workCategory(user,row,reviewCoordinators);
+    if (!key || !Object.hasOwn(counts,key)) continue;
+    counts[key]++; all++;
+    if (tab === 'all' || tab === key) matching.push(row.id);
+  }
+  const total = matching.length;
+  const effectiveOffset = total ? Math.min(offset, Math.floor((total-1)/limit)*limit) : 0;
+  const ids = matching.slice(effectiveOffset,effectiveOffset+limit);
+  const items = ids.length ? db.prepare(`${CONTENT_SELECT} WHERE c.id IN (${ids.map(()=>'?').join(',')}) AND ${visibility.sql} ORDER BY c.updated_at DESC,c.id DESC`).all(...ids,...visibility.params).map(serializeContent) : [];
+  res.json({tabs:[{key:'all',label:'Semua',count:all},...tabs.map(([key,label])=>({key,label,count:counts[key]}))],tab,items,total,offset:effectiveOffset,limit});
+});
+
 app.get('/api/contents', authRequired, (req, res) => {
   const visibility = contentVisibility(req.user);
   const conditions = [visibility.sql];
@@ -911,13 +944,17 @@ app.get('/api/contents', authRequired, (req, res) => {
   const limit = Math.max(1, Math.min(250, toInteger(req.query.limit, 100)));
   const orderBy = req.query.sort === 'brandAsc' ? 'b.code COLLATE NOCASE ASC, c.updated_at DESC' :
     req.query.sort === 'brandDesc' ? 'b.code COLLATE NOCASE DESC, c.updated_at DESC' : 'c.updated_at DESC';
-  const rows = db.prepare(`${CONTENT_SELECT} WHERE ${conditions.join(' AND ')} ORDER BY ${orderBy}, c.id DESC LIMIT ?`)
-    .all(...params, limit).map(serializeContent);
+  const paginated = req.query.new === '1';
+  const total = paginated ? Number(db.prepare(`SELECT COUNT(*) AS count FROM contents c JOIN brands b ON b.id=c.brand_id WHERE ${conditions.join(' AND ')}`).get(...params).count) : null;
+  const requestedOffset = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, toInteger(req.query.offset,0)));
+  const offset = paginated && total ? Math.min(requestedOffset, Math.floor((total-1)/limit)*limit) : 0;
+  const rows = db.prepare(`${CONTENT_SELECT} WHERE ${conditions.join(' AND ')} ORDER BY ${orderBy}, c.id DESC LIMIT ? OFFSET ?`)
+    .all(...params, limit, offset).map(serializeContent);
   if (req.query.work === '1') {
     const pending = db.prepare("SELECT COUNT(*) AS count FROM publication_schedules WHERE content_id=? AND uploader_id=? AND status='SCHEDULED'");
     for (const row of rows) row.pendingUploadsForMe = Number(pending.get(row.id, req.user.id).count);
   }
-  res.json({ items: rows });
+  res.json(paginated ? { items: rows, total, limit, offset } : { items: rows });
 });
 
 app.post('/api/contents', authRequired, (req, res, next) => {

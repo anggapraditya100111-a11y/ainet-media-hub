@@ -78,46 +78,74 @@
   }
   function cards(items){return items.length?'<div class="new-cards">'+items.map(card).join('')+'</div>':emptyState('Tidak ada konten','Belum ada pekerjaan yang sesuai.');}
   function bindCards(root=page){bindContentOpeners(root);}
-  function workGroup(item){
-    const u=state.user, role=u.role, s=item.status;
-    const assigned=item.production_assistant_id===u.id||item.created_by===u.id||(role==='VENDOR'&&item.vendor_id===u.vendorId);
-    const coordinator=role==='SUPER_ADMIN'||(role==='COORDINATOR'&&item.coordinator_id===u.id);
-    const delegate=item.production_mode==='VENDOR'&&item.created_by!==u.id&&hasAssistantDelegation('REVIEW_VENDOR',item.coordinator_id);
-    if((coordinator||delegate)&&(['DRAFT_SUBMITTED','IN_REVIEW'].includes(s)||(s==='REQUESTED'&&item.proposal_origin==='VENDOR'&&item.brief_review_status==='SUBMITTED')))return 'Perlu review';
-    if(role==='MANAGEMENT'&&s==='APPROVAL_PENDING'&&item.approver_id===u.id)return 'Perlu persetujuan';
-    if(role==='SUPER_ADMIN'&&s==='APPROVAL_PENDING')return 'Pantau persetujuan';
-    if((role==='ASSISTANT_COORDINATOR'||role==='VENDOR'||coordinator)&&assigned&&s==='REVISION_REQUIRED')return 'Perlu revisi';
-    if((role==='ASSISTANT_COORDINATOR'||role==='VENDOR')&&assigned&&['REQUESTED','BRIEFED','ASSIGNED','IN_PRODUCTION'].includes(s))return 'Tugas produksi';
-    if(coordinator&&s==='APPROVED')return 'Konten final';
-    if(coordinator&&['REQUESTED','BRIEFED','ASSIGNED','IN_PRODUCTION'].includes(s))return 'Pantau produksi';
-    if((role==='UPLOADER'||role==='ASSISTANT_COORDINATOR')&&s==='SCHEDULED'&&item.pendingUploadsForMe>0)return 'Jadwal publikasi';
-    if(coordinator&&s==='SCHEDULED')return 'Pantau publikasi';
-    return null;
+  let workTab='all', workOffset=0, contentOffset=0, requestSerial=0;
+  let filters={q:'',brandId:'',channelId:'',status:'',sort:''};
+  const limit=40;
+  const tabMarkup=(tabs,selected,kind)=>'<div class="new-status-tabs" role="group" aria-label="'+(kind==='work'?'Kategori pekerjaan':'Status konten')+'">'+tabs.map(t=>'<button type="button" class="new-status-tab" data-'+kind+'-tab="'+attr(t.key)+'" aria-pressed="'+String(t.key===selected)+'">'+escapeHtml(t.label)+(typeof t.count==='number'?'<span class="new-tab-count">'+number(t.count)+'</span>':'')+'</button>').join('')+'</div>';
+  function pager(data,kind){
+    const start=data.total?data.offset+1:0,end=Math.min(data.offset+data.items.length,data.total);
+    return '<div class="new-pager"><span>'+number(start)+'–'+number(end)+' dari '+number(data.total)+'</span><div><button type="button" class="btn btn-ghost" data-'+kind+'-page="prev" '+(data.offset===0?'disabled':'')+'>‹ Sebelumnya</button><button type="button" class="btn btn-ghost" data-'+kind+'-page="next" '+(end>=data.total?'disabled':'')+'>Berikutnya ›</button></div></div>';
+  }
+  function keepTabVisible(root){
+    const active=root.querySelector('[aria-pressed="true"]');
+    if(!active)return;
+    const tabs=active.parentElement;
+    if(active.offsetLeft<tabs.scrollLeft||active.offsetLeft+active.offsetWidth>tabs.scrollLeft+tabs.clientWidth)tabs.scrollLeft=Math.max(0,active.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2);
   }
   async function renderWork(){
-    const data=await api('/api/contents?work=1&limit=250&status='+encodeURIComponent(activeStatuses().join(',')));
-    if(state.currentPage!=='work')return;
-    const buckets=new Map();
-    const order=['Perlu review','Perlu persetujuan','Perlu revisi','Tugas produksi','Jadwal publikasi','Konten final','Pantau produksi','Pantau persetujuan','Pantau publikasi'];
-    data.items.forEach(item=>{const k=workGroup(item);if(k){if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(item);}});
+    const serial=++requestSerial;
+    const data=await api('/api/new/work?'+new URLSearchParams({tab:workTab,offset:String(workOffset),limit:String(limit)}));
+    if(state.currentPage!=='work'||serial!==requestSerial)return;
+    workTab=data.tab; workOffset=data.offset;
     page.innerHTML='<div class="new-heading"><div><h2>Pekerjaan Saya</h2><p>Halo, '+escapeHtml(firstName(state.user.name))+' · '+escapeHtml(state.roleLabels[state.user.role]||state.user.role)+'</p></div>'+createButton()+'</div>'+
-      '<p class="new-hint">Buka konten untuk melihat tindakan sesuai kewenangan. Konten final tidak selalu memerlukan publikasi.</p>'+
-      (buckets.size?order.filter(k=>buckets.has(k)).map(k=>'<section class="new-work-section"><h3>'+k+' <span>'+buckets.get(k).length+'</span></h3>'+cards(buckets.get(k))+'</section>').join(''):emptyState('Pekerjaan kosong','Tidak ada pekerjaan aktif yang tampil. Buka Konten untuk melihat riwayat.'))+
-      (data.items.length===250?'<p class="new-hint">Menampilkan maksimal 250 konten aktif terbaru. Gunakan filter di Konten.</p>':'')+'<button class="btn btn-ghost" data-all-content>Lihat semua konten →</button>';
-    bindCreate();bindCards();page.querySelector('[data-all-content]').addEventListener('click',()=>openPage('contents'));
+      '<div id="work-tabs">'+tabMarkup(data.tabs,workTab,'work')+'</div><div id="work-results">'+cards(data.items)+pager(data,'work')+'</div><button class="btn btn-ghost" data-all-content>Lihat semua konten →</button>';
+    bindCreate();bindCards();keepTabVisible(document.getElementById('work-tabs'));
+    page.querySelectorAll('[data-work-tab]').forEach(b=>b.addEventListener('click',()=>{workTab=b.dataset.workTab;workOffset=0;refreshList('work');}));
+    page.querySelectorAll('[data-work-page]').forEach(b=>b.addEventListener('click',()=>{workOffset=Math.max(0,workOffset+(b.dataset.workPage==='next'?limit:-limit));refreshList('work');}));
+    page.querySelector('[data-all-content]').addEventListener('click',()=>openPage('contents'));
   }
-  let filters={q:'',brandId:'',channelId:'',status:''};
+  function mobileRows(items){
+    return '<div class="new-mobile-list">'+items.map(item=>'<div class="new-mobile-item"><button type="button" class="new-mobile-row" data-content-id="'+attr(item.id)+'"><span class="new-row-main"><strong>'+escapeHtml(item.title)+'</strong><small>'+escapeHtml(item.content_no)+'</small><span><span class="brand-chip" style="background:'+safeColor(item.brand_color)+'">'+escapeHtml(item.brand_code)+'</span> '+escapeHtml((item.channels||[]).join(', ')||'—')+'</span><small>'+escapeHtml(item.production_assistant_name||item.vendor_name||'—')+'</small></span><span class="new-row-side">'+statusHtml(item.status,item.statusLabel)+'<small>'+escapeHtml(dateOnly(item.due_date))+'</small>'+(item.publish_at?'<small>Tayang '+escapeHtml(dateTime(item.publish_at))+'</small>':'')+'</span><span aria-hidden="true">›</span></button>'+(has('content.trash')?'<button type="button" class="btn btn-danger btn-small new-mobile-trash" data-trash-content="'+attr(item.id)+'" data-content-no="'+attr(item.content_no)+'" data-content-title="'+attr(item.title)+'">Hapus</button>':'')+'</div>').join('')+'</div>';
+  }
+  function contentResults(data){
+    if(!data.items.length)return emptyState('Belum ada konten','Data yang sesuai filter belum tersedia.')+pager(data,'content');
+    return '<div class="card new-classic-table">'+contentTable(data.items,has('content.trash'))+'</div>'+mobileRows(data.items)+pager(data,'content');
+  }
+  function readFilters(){
+    const form=document.getElementById('new-filter');
+    if(form)filters={...filters,...Object.fromEntries(new FormData(form))};
+  }
   async function renderNewContents(){
-    const params=new URLSearchParams({limit:'250'});
+    const serial=++requestSerial;
+    const params=new URLSearchParams({new:'1',limit:String(limit),offset:String(contentOffset)});
     Object.entries(filters).forEach(([k,v])=>{if(v)params.set(k,v);});
     const data=await api('/api/contents?'+params);
-    if(state.currentPage!=='contents')return;
+    if(state.currentPage!=='contents'||serial!==requestSerial)return;
+    contentOffset=data.offset;
+    const tabs=[{key:'',label:'Semua'},...groups.map(([label,statuses])=>({key:statuses.join(','),label}))];
     page.innerHTML='<div class="new-heading"><div><h2>Konten</h2><p>Seluruh konten sesuai hak akses.</p></div>'+createButton()+'</div>'+
-      '<form id="new-filter" class="new-filter"><label class="field"><span>Cari konten</span><input name="q" value="'+attr(filters.q)+'" placeholder="Judul, nomor atau brand"></label><div class="new-filter-grid"><label class="field"><span>Brand</span><select name="brandId"><option value="">Semua brand</option>'+brandOptions(filters.brandId)+'</select></label><label class="field"><span>Channel</span><select name="channelId"><option value="">Semua channel</option>'+optionsHtml(state.channels.map(c=>[c.id,c.name]),filters.channelId)+'</select></label></div><label class="field"><span>Tahap</span><select name="status"><option value="">Semua tahap</option>'+optionsHtml(groups.map(g=>[g[1].join(','),g[0]]),filters.status)+'</select></label><button class="btn btn-primary">Cari / Terapkan</button></form>'+
-      '<p class="new-hint">'+data.items.length+' konten'+(data.items.length===250?' · batas 250 terbaru, gunakan pencarian':'')+'</p>'+cards(data.items);
-    bindCreate();bindCards();
-    document.getElementById('new-filter').addEventListener('submit',async e=>{e.preventDefault();filters=Object.fromEntries(new FormData(e.currentTarget));await openPage('contents');});
+      '<div id="content-tabs">'+tabMarkup(tabs,filters.status,'content')+'</div>'+
+      '<form id="new-filter" class="new-filter new-table-filter"><label class="field"><span>Cari konten</span><input name="q" value="'+attr(filters.q)+'" placeholder="Judul, nomor atau brand"></label><div class="new-filter-grid"><label class="field"><span>Brand</span><select name="brandId"><option value="">Semua brand</option>'+brandOptions(filters.brandId)+'</select></label><label class="field"><span>Channel</span><select name="channelId"><option value="">Semua channel</option>'+optionsHtml(state.channels.map(c=>[c.id,c.name]),filters.channelId)+'</select></label></div><label class="field"><span>Urutkan</span><select name="sort">'+optionsHtml([['','Terbaru'],['brandAsc','Brand A–Z'],['brandDesc','Brand Z–A']],filters.sort)+'</select></label><button class="btn btn-primary">Cari / Terapkan</button></form>'+
+      '<div id="content-list-results"><p class="new-hint">'+number(data.total)+' konten</p>'+contentResults(data)+'</div>';
+    bindCreate();bindCards();if(has('content.trash'))bindTrashActions(page);keepTabVisible(document.getElementById('content-tabs'));
+    page.querySelectorAll('[data-content-tab]').forEach(b=>b.addEventListener('click',()=>{readFilters();filters.status=b.dataset.contentTab;contentOffset=0;refreshList('contents');}));
+    page.querySelectorAll('[data-content-page]').forEach(b=>b.addEventListener('click',()=>{contentOffset=Math.max(0,contentOffset+(b.dataset.contentPage==='next'?limit:-limit));refreshList('contents');}));
+    document.getElementById('new-filter').addEventListener('submit',e=>{e.preventDefault();readFilters();contentOffset=0;refreshList('contents');});
   }
+  async function refreshList(id){
+    if(state.currentPage!==id)return;
+    try { if(id==='work')await renderWork();else if(id==='contents')await renderNewContents(); }
+    catch(e){toast(e.message,true);}
+  }
+  const oldCloseModal=closeModal;
+  closeModal=function(){
+    const wasOpen=!document.getElementById('modal').hidden;
+    oldCloseModal();
+    if(wasOpen&&state.user&&['work','contents'].includes(state.currentPage))void refreshList(state.currentPage);
+  };
+  // Sticky tabs sit under the actual header height, including mobile safe-area.
+  const topbar=document.querySelector('.topbar');
+  if(topbar&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>document.documentElement.style.setProperty('--new-header-height',topbar.getBoundingClientRect().height+'px')).observe(topbar);
   function renderMedia(){
     const choices=[['library','Media Library','Foto, video dan aset final'],['raw-footage','Raw Footage','Bahan produksi mentah']].filter(([id])=>allowed(id));
     page.innerHTML='<div class="new-heading"><h2>Media</h2></div><div class="new-choice-list">'+choices.map(([id,t,d])=>'<button class="new-choice" data-section="'+id+'"><strong>'+t+'</strong><small>'+d+'</small><span>›</span></button>').join('')+'</div>';

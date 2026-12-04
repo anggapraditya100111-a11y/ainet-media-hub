@@ -21,6 +21,26 @@ test('New preserves production, review and upload action handlers',()=>{
   assert.match(code,/showSimpleContentForm/);
   assert.match(code,/classicDetail/);
   assert.match(code,/hasAssistantDelegation/);
-  assert.match(code,/production_assistant_id/);
+  assert.match(read('src/new-work.js'),/production_assistant_id/);
   assert.match(code,/classicOpenPage/);
+});
+
+test('New uses backend work tabs and paginated Classic-style content list',()=>{
+ const code=read('public/new/new.js');
+ assert.match(code,/\/api\/new\/work/);
+ assert.match(code,/contentTable\(data\.items/);
+ assert.match(code,/mobileRows/);
+ assert.match(code,/data-content-tab/);
+ assert.match(code,/data-work-tab/);
+ assert.match(code,/brandAsc/);
+ const {workTabs,workCategory}=require('../src/new-work');
+ const assistant={id:'a',role:'ASSISTANT_COORDINATOR'};
+ const delegated=new Set(['c']);
+ assert.equal(workTabs(assistant).some(([key])=>key==='review'),false);
+ assert.equal(workTabs(assistant,delegated).some(([key])=>key==='review'),true);
+ assert.equal(workCategory(assistant,{status:'IN_PRODUCTION',production_assistant_id:'a'}),'production');
+ assert.equal(workCategory(assistant,{status:'SCHEDULED',pendingUploadsForMe:0}),null);
+ assert.equal(workCategory(assistant,{status:'SCHEDULED',pendingUploadsForMe:1}),'publication');
+ assert.equal(workCategory(assistant,{status:'DRAFT_SUBMITTED',production_mode:'VENDOR',coordinator_id:'c',created_by:'v'},delegated),'review');
+ assert.equal(workCategory({id:'m',role:'MANAGEMENT'},{status:'APPROVAL_PENDING',approver_id:'other'}),null);
 });

@@ -131,6 +131,19 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   assert.equal(assigned.payload.item.production_mode, 'INTERNAL');
   assert.equal((await request(baseUrl, `/api/contents/${assignedId}`, {}, vendorCookie)).response.status, 404);
   assert.equal((await request(baseUrl, `/api/contents/${assignedId}`, {}, assistantCookie)).response.status, 200);
+  const assistantWork = await request(baseUrl, '/api/new/work?tab=production&limit=1', {}, assistantCookie);
+  assert.equal(assistantWork.response.status,200);
+  assert.equal(assistantWork.payload.tabs.find(tab=>tab.key==='production').count,assistantWork.payload.total);
+  assert.ok(assistantWork.payload.items.some(item=>item.id===assignedId));
+  assert.equal(assistantWork.payload.tabs.some(tab=>tab.key==='review'),false);
+  const vendorWork = await request(baseUrl, '/api/new/work?tab=all', {}, vendorCookie);
+  assert.ok(!vendorWork.payload.items.some(item=>item.id===assignedId));
+  const allAssistantWork = await request(baseUrl, '/api/new/work?tab=all', {}, assistantCookie);
+  assert.equal(allAssistantWork.payload.tabs[0].count,allAssistantWork.payload.total);
+  const filteredNew = await request(baseUrl, '/api/contents?new=1&limit=1&brandId=brand-imas&q=Produksi%20Internal%20Tim', {}, assistantCookie);
+  assert.equal(filteredNew.payload.total,1);
+  assert.equal(filteredNew.payload.items[0].id,assignedId);
+
   result = await request(baseUrl, `/api/simple-contents/${assignedId}`, { method: 'PATCH', body: {
     channelIds: ['channel-instagram', 'channel-tiktok']
   } }, coordinatorCookie);
@@ -146,6 +159,8 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   assert.equal(result.response.status, 201, JSON.stringify(result.payload));
   assert.equal(result.payload.item.status, 'DRAFT_SUBMITTED');
   assert.ok(result.payload.approvalUrl);
+  const coordinatorWork = await request(baseUrl, '/api/new/work?tab=review', {}, coordinatorCookie);
+  assert.ok(coordinatorWork.payload.items.some(item=>item.id===assignedId));
   const decision = `/api/contents/${assignedId}/coordinator-decision`;
   assert.equal((await request(baseUrl, decision, { method: 'POST', body: { decision: 'APPROVED' } }, assistantCookie)).response.status, 403);
   result = await request(baseUrl, decision, { method: 'POST', body: { decision: 'REVISION', note: 'Sesuaikan komposisi.' } }, coordinatorCookie);
