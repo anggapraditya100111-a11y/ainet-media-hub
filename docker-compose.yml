@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile
       network: host
-    image: ainet-media-hub:0.20.2
+    image: ainet-media-hub:0.20.4
     container_name: ainet-media-hub
     restart: unless-stopped
     ports:
