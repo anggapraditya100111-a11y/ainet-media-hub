@@ -218,9 +218,38 @@
     }
     form.querySelector('.form-section .check-row')?.classList.add('new-review-files');
   }
+  // Fill only the date/time fields of available platform rows.
+  // The Classic submit handler still sends each selected platform's own schedule.
+  function applySharedScheduleTime(form,value){
+    if(!value)return 0;
+    const fields=[...form.querySelectorAll('.platform-plan [data-plan-time]')];
+    for(const field of fields)field.value=value;
+    return fields.length;
+  }
+  function enhanceScheduleForm(){
+    const form=document.getElementById('schedule-form');
+    const plans=form?.querySelector('.platform-plans');
+    if(!plans||form.querySelector('.new-shared-schedule'))return;
+    const panel=document.createElement('section');
+    panel.className='new-shared-schedule';
+    panel.innerHTML='<h3>Waktu tayang bersama</h3><p>Isi sekali untuk semua platform yang tersedia di form ini. Jadwal yang sudah disimpan tidak berubah.</p><div class="new-shared-schedule-controls"><label class="field"><span>Tanggal &amp; jam tayang</span><input type="datetime-local" data-shared-time></label><button type="button" class="btn btn-primary" data-apply-shared-time>Terapkan ke Semua Platform</button></div><small>Setelah diterapkan, waktu setiap platform tetap bisa diubah. Pilih platform dan petugas upload seperti biasa.</small><p class="new-shared-schedule-result" role="status" aria-live="polite"></p>';
+    plans.before(panel);
+    const shared=panel.querySelector('[data-shared-time]');
+    const button=panel.querySelector('[data-apply-shared-time]');
+    const result=panel.querySelector('.new-shared-schedule-result');
+    shared.value=plans.querySelector('[data-plan-time]')?.value||'';
+    button.disabled=!shared.value;
+    shared.addEventListener('input',()=>{button.disabled=!shared.value;result.textContent='';});
+    button.addEventListener('click',()=>{
+      if(!shared.value||!shared.checkValidity())return;
+      const count=applySharedScheduleTime(form,shared.value);
+      result.textContent='Waktu tayang diterapkan ke '+count+' platform.';
+    });
+  }
   openModal=function(title,body,eyebrow){
     classicModal(title,body,eyebrow);
     enhanceReviewForm();
+    enhanceScheduleForm();
     const card=document.querySelector('.modal-card');card.classList.toggle('new-detail-modal',title==='Detail Konten');
     foldOptional('simple-content-form',['channelIds','coverFile','description','caption','hashtags','reviewNote','publishAt','uploaderId']);
     foldOptional('vendor-task-form',['referenceUrls','referenceFile']);

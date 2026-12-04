@@ -18,7 +18,7 @@ old_container="$(docker compose ps -q media-hub)"
 old_image="$(docker inspect --format '{{.Image}}' "$old_container")"
 rollback_tag="ainet-media-hub:rollback-$(date +%Y%m%d-%H%M%S)"
 docker image tag "$old_image" "$rollback_tag"
-target_image="ainet-media-hub:0.20.2"
+target_image="ainet-media-hub:0.20.3"
 echo "Image rollback: $rollback_tag"
 echo "Build image baru; container lama tetap aktif..."
 docker compose build media-hub
@@ -50,6 +50,6 @@ rollback() {
 }
 echo "Mengganti container Media Hub..."
 if ! docker compose up -d --no-build --force-recreate media-hub; then rollback; fi
-if ! wait_health "0.20.2"; then rollback; fi
+if ! wait_health "0.20.3"; then rollback; fi
 if ! curl --fail --silent --max-time 5 "http://127.0.0.1:$app_port/" | grep -Fq 'data-interface="new"'; then rollback; fi
-echo "New 0.20.2 aktif. Uji login Classic/New dan alur operasional."
+echo "New 0.20.3 aktif. Uji login Classic/New dan alur operasional."

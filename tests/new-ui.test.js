@@ -60,3 +60,26 @@ test('New review choice styling preserves original review controls and handler',
  assert.match(css,/\.mh-new \.modal-body \.form-actions/);
  assert.match(classic,/coordinator-decision/);
 });
+
+test('New shared schedule fills date/time without changing channel or uploader selection',()=>{
+ const code=read('public/new/new.js');
+ const start=code.indexOf('  function applySharedScheduleTime(');
+ const end=code.indexOf('  function enhanceScheduleForm(',start);
+ assert.ok(start>=0&&end>start);
+ const apply=vm.runInNewContext(code.slice(start,end)+'; applySharedScheduleTime');
+ const rows=[{value:'2026-12-04T12:00'},{value:'2026-12-05T12:00'}];
+ const channels=[{checked:true},{checked:false}];
+ const uploaders=[{value:'user-a'},{value:'user-b'}];
+ const form={querySelectorAll(selector){assert.equal(selector,'.platform-plan [data-plan-time]');return rows;}};
+ assert.equal(apply(form,''),0);
+ assert.equal(rows[0].value,'2026-12-04T12:00');
+ assert.equal(apply(form,'2026-12-06T19:30'),2);
+ assert.deepEqual(rows.map(r=>r.value),['2026-12-06T19:30','2026-12-06T19:30']);
+ rows[1].value='2026-12-06T20:00';
+ assert.equal(rows[0].value,'2026-12-06T19:30');
+ assert.deepEqual(channels.map(r=>r.checked),[true,false]);
+ assert.deepEqual(uploaders.map(r=>r.value),['user-a','user-b']);
+ assert.match(code,/enhanceScheduleForm\(\);/);
+ assert.match(code,/data-apply-shared-time/);
+ assert.match(read('public/app.js'),/scheduledAt: row\.querySelector\('\[data-plan-time\]'\)\.value/);
+});

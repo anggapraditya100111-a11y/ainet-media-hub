@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.3 — 2026-12-04
+
+- New: form waktu tayang bersama pada pembuatan jadwal dan tambah channel, satu tanggal/jam dapat diterapkan ke seluruh platform yang tersedia.
+- Jadwal per platform tetap dapat diubah secara individual; pemilihan channel, petugas upload dan jadwal tersimpan tidak diubah.
+- Menggunakan handler dan API penjadwalan yang sudah ada tanpa migrasi database.
+
 ## 0.20.2 — 2026-12-04
 
 - New: pilihan keputusan review berupa tiga kartu seragam dengan ikon, teks rata kiri, dan radio kecil di kanan.

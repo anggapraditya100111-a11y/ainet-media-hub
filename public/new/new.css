@@ -77,3 +77,15 @@
  .mh-new .new-review-choice{min-height:70px;padding:11px 10px;gap:10px;grid-template-columns:36px minmax(0,1fr) 20px}
  .mh-new .new-review-choice .new-review-icon{width:36px;height:36px}
 }
+
+/* 0.20.3 — one date/time entry for multi-platform scheduling */
+.mh-new .new-shared-schedule{margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+.mh-new .new-shared-schedule h3{font-size:15px;margin:0 0 6px}
+.mh-new .new-shared-schedule p,.mh-new .new-shared-schedule small{color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.mh-new .new-shared-schedule p{margin:0 0 12px}
+.mh-new .new-shared-schedule-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;margin-bottom:10px}
+.mh-new .new-shared-schedule-controls input{min-width:0;width:100%}
+.mh-new .new-shared-schedule-controls button{white-space:normal;min-height:44px}
+.mh-new .new-shared-schedule .new-shared-schedule-result{margin:6px 0 0;font-weight:600;color:var(--ink)}
+.mh-new .new-shared-schedule-result:empty{display:none}
+@media(max-width:860px){.mh-new .new-shared-schedule-controls{grid-template-columns:minmax(0,1fr)}.mh-new .new-shared-schedule-controls button{width:100%;min-height:48px}.mh-new #schedule-form .platform-plan{min-width:0}.mh-new #schedule-form .platform-plan .field{min-width:0}}
