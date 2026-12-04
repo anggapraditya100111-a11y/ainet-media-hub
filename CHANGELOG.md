@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.2 — 2026-12-04
+
+- New: pilihan keputusan review berupa tiga kartu seragam dengan ikon, teks rata kiri, dan radio kecil di kanan.
+- New: memperbaiki ukuran checkbox/radio, pembungkusan nama file, dan tombol modal pada layar mobile.
+- Mempertahankan input, nilai keputusan, validasi dan handler review Classic; tidak mengubah database atau workflow.
+
 ## 0.20.1 — 2026-12-04
 
 - New: tab Pekerjaan berdasarkan role dengan jumlah penuh dari backend dan pagination.
