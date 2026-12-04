@@ -44,3 +44,19 @@ test('New uses backend work tabs and paginated Classic-style content list',()=>{
  assert.equal(workCategory(assistant,{status:'DRAFT_SUBMITTED',production_mode:'VENDOR',coordinator_id:'c',created_by:'v'},delegated),'review');
  assert.equal(workCategory({id:'m',role:'MANAGEMENT'},{status:'APPROVAL_PENDING',approver_id:'other'}),null);
 });
+
+test('New review choice styling preserves original review controls and handler',()=>{
+ const code=read('public/new/new.js'),css=read('public/new/new.css'),classic=read('public/app.js');
+ assert.match(code,/function enhanceReviewForm\(/);
+ assert.match(code,/classicModal\(title,body,eyebrow\);\s*enhanceReviewForm\(\)/);
+ for(const decision of ['APPROVED','DIRECTOR','REVISION']) {
+   assert.ok(code.includes(decision+':{icon:'));
+   assert.ok(classic.includes('name="decision" value="'+decision+'"'));
+ }
+ assert.match(code,/input\[type="radio"\]\[name="decision"\]/);
+ assert.match(css,/\.mh-new \.new-review-choice/);
+ assert.match(css,/grid-template-columns:38px minmax\(0,1fr\) 20px/);
+ assert.match(css,/\.mh-new \.check input\[type="radio"\]/);
+ assert.match(css,/\.mh-new \.modal-body \.form-actions/);
+ assert.match(classic,/coordinator-decision/);
+});

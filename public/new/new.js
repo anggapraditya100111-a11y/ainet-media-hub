@@ -173,8 +173,54 @@
     const details=document.createElement('details');details.className='new-optional full';const summary=document.createElement('summary');summary.textContent='Informasi tambahan (opsional)';details.append(summary);
     const inner=document.createElement('div');inner.className='form-grid';details.append(inner);nodes.forEach(n=>inner.append(n));grid.append(details);
   }
+  // Decorate the existing review form before Classic binds its listeners.
+  // Preserve the original radio inputs, names, values, checked state and submit handler.
+  function enhanceReviewForm(){
+    const form=document.getElementById('coordinator-review-form');
+    if(!form)return;
+    const choices={
+      APPROVED:{icon:'✓',tone:'final',description:'Setujui dan simpan ke Media Library.'},
+      DIRECTOR:{icon:'↗',tone:'director',description:'Ajukan persetujuan kepada Direksi.'},
+      REVISION:{icon:'↻',tone:'revision',description:'Kembalikan hasil untuk diperbaiki dengan catatan.'}
+    };
+    const radios=[...form.querySelectorAll('input[type="radio"][name="decision"]')];
+    if(!radios.length)return;
+    const group=radios[0].closest('.check-row');
+    if(!group)return;
+    group.classList.add('new-review-options');
+    group.setAttribute('role','group');
+    group.setAttribute('aria-label','Pilih keputusan review');
+    const heading=document.createElement('p');
+    heading.className='new-review-heading';
+    heading.textContent='Pilih keputusan review';
+    group.before(heading);
+    const notice=form.querySelector('.notice');
+    if(notice){
+      notice.classList.add('new-review-notice');
+      notice.textContent='Keputusan tidak memerlukan PIN. Link review Koordinator otomatis dinonaktifkan.';
+    }
+    for(const radio of radios){
+      const label=radio.closest('label'), choice=choices[radio.value];
+      if(!label||!choice)continue;
+      label.classList.add('new-review-choice');
+      label.dataset.tone=choice.tone;
+      const copy=label.querySelector('span');
+      if(copy){
+        copy.classList.add('new-review-copy');
+        const description=copy.querySelector('small');
+        if(description)description.textContent=choice.description;
+      }
+      const icon=document.createElement('span');
+      icon.className='new-review-icon';
+      icon.setAttribute('aria-hidden','true');
+      icon.textContent=choice.icon;
+      label.prepend(icon);
+    }
+    form.querySelector('.form-section .check-row')?.classList.add('new-review-files');
+  }
   openModal=function(title,body,eyebrow){
     classicModal(title,body,eyebrow);
+    enhanceReviewForm();
     const card=document.querySelector('.modal-card');card.classList.toggle('new-detail-modal',title==='Detail Konten');
     foldOptional('simple-content-form',['channelIds','coverFile','description','caption','hashtags','reviewNote','publishAt','uploaderId']);
     foldOptional('vendor-task-form',['referenceUrls','referenceFile']);
