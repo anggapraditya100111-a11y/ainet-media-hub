@@ -83,3 +83,22 @@ test('New shared schedule fills date/time without changing channel or uploader s
  assert.match(code,/data-apply-shared-time/);
  assert.match(read('public/app.js'),/scheduledAt: row\.querySelector\('\[data-plan-time\]'\)\.value/);
 });
+
+test('New brand labels have CSP-safe colors and readable master fallback',()=>{
+ const code=read('public/new/new.js'),css=read('public/new/new.css');
+ const start=code.indexOf('  function brandDisplay(');
+ const end=code.indexOf('  function newBrandChip(',start);
+ assert.ok(start>=0&&end>start);
+ const display=vm.runInNewContext(code.slice(start,end)+';brandDisplay');
+ assert.equal(display({brand_code:'IMAS',brand_name:'IMAS'}).label,'IMAS');
+ assert.equal(display({brand_code:'IMAS'}).tone,'imas');
+ assert.equal(display({brand_id:'brand-ainet'},[{id:'brand-ainet',code:'AINET',name:'AINET'}]).label,'AINET');
+ assert.equal(display({brand_name:'Other'}).tone,'other');
+ assert.equal(display({}).label,'—');
+ assert.match(code,/decorateBrandTable\(data\.items\)/);
+ assert.match(code,/chip\.removeAttribute\('style'\)/);
+ assert.match(code,/chip\.textContent=brand\.label/);
+ assert.match(css,/\.mh-new \.brand-chip\{background-color:#475569;color:#fff/);
+ assert.match(css,/data-brand-tone="imas"\]\{background-color:#b45309;color:#fff/);
+ assert.match(read('src/server.js'),/styleSrc: \["'self'"\]/);
+});

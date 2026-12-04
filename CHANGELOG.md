@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.4 — 2026-12-04
+
+- New: memperbaiki nama Brand yang tidak terlihat pada tabel Konten, kartu Pekerjaan dan daftar mobile.
+- Gunakan CSS eksternal dan label dengan fallback nama/kode master brand; tidak mengubah kebijakan CSP, database atau Classic.
+- Mencakup fitur Waktu Tayang Bersama dari 0.20.3.
+
 ## 0.20.3 — 2026-12-04
 
 - New: form waktu tayang bersama pada pembuatan jadwal dan tambah channel, satu tanggal/jam dapat diterapkan ke seluruh platform yang tersedia.

@@ -72,9 +72,32 @@
   }
   function createButton(){return canCreate()?'<button class="btn btn-primary new-create" data-new-create>＋ Buat Konten</button>':'';}
   function bindCreate(){page.querySelectorAll('[data-new-create]').forEach(b=>b.addEventListener('click',newCreate));}
+  // Brand labels must not depend on inline styles (blocked by the app CSP).
+  function brandDisplay(item,brands=[]){
+    const master=brands.find(b=>b.id===item.brand_id);
+    const code=String(item.brand_code||master?.code||'').trim().toUpperCase();
+    const name=String(item.brand_name||master?.name||'').trim();
+    return {label:name||code||'—',tone:code==='AINET'?'ainet':code==='IMAS'?'imas':'other'};
+  }
+  function newBrandChip(item){
+    const brand=brandDisplay(item,state.brands||[]);
+    return '<span class="brand-chip" data-brand-tone="'+brand.tone+'">'+escapeHtml(brand.label)+'</span>';
+  }
+  function decorateBrandTable(items){
+    const byId=new Map(items.map(item=>[String(item.id),item]));
+    for(const row of page.querySelectorAll('.new-classic-table tr[data-content-id]')){
+      const item=byId.get(row.dataset.contentId);
+      const chip=row.querySelector('td:nth-child(2) .brand-chip');
+      if(!item||!chip)continue;
+      const brand=brandDisplay(item,state.brands||[]);
+      chip.removeAttribute('style');
+      chip.dataset.brandTone=brand.tone;
+      chip.textContent=brand.label;
+    }
+  }
   function card(item){
     const title=escapeHtml(item.title), group=groupFor(item.status);
-    return '<button type="button" class="new-content-card" data-content-id="'+attr(item.id)+'"><span class="new-card-meta"><span class="brand-chip" style="background:'+safeColor(item.brand_color)+'">'+escapeHtml(item.brand_code)+'</span><span class="new-state" data-state="'+attr(group)+'">'+escapeHtml(group)+'</span></span><strong>'+title+'</strong><small>'+escapeHtml(item.content_no)+' · '+escapeHtml(item.statusLabel||item.status)+'</small><small>'+escapeHtml(item.production_assistant_name||item.vendor_name||item.coordinator_name||'')+'</small><small>'+escapeHtml((item.channels||[]).join(', '))+(item.due_date?' · Deadline '+escapeHtml(dateOnly(item.due_date)):'')+'</small><span class="new-card-arrow" aria-hidden="true">›</span></button>';
+    return '<button type="button" class="new-content-card" data-content-id="'+attr(item.id)+'"><span class="new-card-meta">'+newBrandChip(item)+'<span class="new-state" data-state="'+attr(group)+'">'+escapeHtml(group)+'</span></span><strong>'+title+'</strong><small>'+escapeHtml(item.content_no)+' · '+escapeHtml(item.statusLabel||item.status)+'</small><small>'+escapeHtml(item.production_assistant_name||item.vendor_name||item.coordinator_name||'')+'</small><small>'+escapeHtml((item.channels||[]).join(', '))+(item.due_date?' · Deadline '+escapeHtml(dateOnly(item.due_date)):'')+'</small><span class="new-card-arrow" aria-hidden="true">›</span></button>';
   }
   function cards(items){return items.length?'<div class="new-cards">'+items.map(card).join('')+'</div>':emptyState('Tidak ada konten','Belum ada pekerjaan yang sesuai.');}
   function bindCards(root=page){bindContentOpeners(root);}
@@ -105,7 +128,7 @@
     page.querySelector('[data-all-content]').addEventListener('click',()=>openPage('contents'));
   }
   function mobileRows(items){
-    return '<div class="new-mobile-list">'+items.map(item=>'<div class="new-mobile-item"><button type="button" class="new-mobile-row" data-content-id="'+attr(item.id)+'"><span class="new-row-main"><strong>'+escapeHtml(item.title)+'</strong><small>'+escapeHtml(item.content_no)+'</small><span><span class="brand-chip" style="background:'+safeColor(item.brand_color)+'">'+escapeHtml(item.brand_code)+'</span> '+escapeHtml((item.channels||[]).join(', ')||'—')+'</span><small>'+escapeHtml(item.production_assistant_name||item.vendor_name||'—')+'</small></span><span class="new-row-side">'+statusHtml(item.status,item.statusLabel)+'<small>'+escapeHtml(dateOnly(item.due_date))+'</small>'+(item.publish_at?'<small>Tayang '+escapeHtml(dateTime(item.publish_at))+'</small>':'')+'</span><span aria-hidden="true">›</span></button>'+(has('content.trash')?'<button type="button" class="btn btn-danger btn-small new-mobile-trash" data-trash-content="'+attr(item.id)+'" data-content-no="'+attr(item.content_no)+'" data-content-title="'+attr(item.title)+'">Hapus</button>':'')+'</div>').join('')+'</div>';
+    return '<div class="new-mobile-list">'+items.map(item=>'<div class="new-mobile-item"><button type="button" class="new-mobile-row" data-content-id="'+attr(item.id)+'"><span class="new-row-main"><strong>'+escapeHtml(item.title)+'</strong><small>'+escapeHtml(item.content_no)+'</small><span>'+newBrandChip(item)+' '+escapeHtml((item.channels||[]).join(', ')||'—')+'</span><small>'+escapeHtml(item.production_assistant_name||item.vendor_name||'—')+'</small></span><span class="new-row-side">'+statusHtml(item.status,item.statusLabel)+'<small>'+escapeHtml(dateOnly(item.due_date))+'</small>'+(item.publish_at?'<small>Tayang '+escapeHtml(dateTime(item.publish_at))+'</small>':'')+'</span><span aria-hidden="true">›</span></button>'+(has('content.trash')?'<button type="button" class="btn btn-danger btn-small new-mobile-trash" data-trash-content="'+attr(item.id)+'" data-content-no="'+attr(item.content_no)+'" data-content-title="'+attr(item.title)+'">Hapus</button>':'')+'</div>').join('')+'</div>';
   }
   function contentResults(data){
     if(!data.items.length)return emptyState('Belum ada konten','Data yang sesuai filter belum tersedia.')+pager(data,'content');
@@ -127,6 +150,7 @@
       '<div id="content-tabs">'+tabMarkup(tabs,filters.status,'content')+'</div>'+
       '<form id="new-filter" class="new-filter new-table-filter"><label class="field"><span>Cari konten</span><input name="q" value="'+attr(filters.q)+'" placeholder="Judul, nomor atau brand"></label><div class="new-filter-grid"><label class="field"><span>Brand</span><select name="brandId"><option value="">Semua brand</option>'+brandOptions(filters.brandId)+'</select></label><label class="field"><span>Channel</span><select name="channelId"><option value="">Semua channel</option>'+optionsHtml(state.channels.map(c=>[c.id,c.name]),filters.channelId)+'</select></label></div><label class="field"><span>Urutkan</span><select name="sort">'+optionsHtml([['','Terbaru'],['brandAsc','Brand A–Z'],['brandDesc','Brand Z–A']],filters.sort)+'</select></label><button class="btn btn-primary">Cari / Terapkan</button></form>'+
       '<div id="content-list-results"><p class="new-hint">'+number(data.total)+' konten</p>'+contentResults(data)+'</div>';
+    decorateBrandTable(data.items);
     bindCreate();bindCards();if(has('content.trash'))bindTrashActions(page);keepTabVisible(document.getElementById('content-tabs'));
     page.querySelectorAll('[data-content-tab]').forEach(b=>b.addEventListener('click',()=>{readFilters();filters.status=b.dataset.contentTab;contentOffset=0;refreshList('contents');}));
     page.querySelectorAll('[data-content-page]').forEach(b=>b.addEventListener('click',()=>{contentOffset=Math.max(0,contentOffset+(b.dataset.contentPage==='next'?limit:-limit));refreshList('contents');}));

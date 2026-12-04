@@ -89,3 +89,10 @@
 .mh-new .new-shared-schedule .new-shared-schedule-result{margin:6px 0 0;font-weight:600;color:var(--ink)}
 .mh-new .new-shared-schedule-result:empty{display:none}
 @media(max-width:860px){.mh-new .new-shared-schedule-controls{grid-template-columns:minmax(0,1fr)}.mh-new .new-shared-schedule-controls button{width:100%;min-height:48px}.mh-new #schedule-form .platform-plan{min-width:0}.mh-new #schedule-form .platform-plan .field{min-width:0}}
+
+/* 0.20.4 — CSP-safe brand labels with readable foregrounds even on white backgrounds. */
+.mh-new .brand-chip{background-color:#475569;color:#fff;min-width:0;max-width:100%;font-size:11px;font-weight:750;line-height:1.3;letter-spacing:.025em;white-space:normal;overflow-wrap:anywhere}
+.mh-new .brand-chip[data-brand-tone="ainet"]{background-color:#1d4ed8;color:#fff}
+.mh-new .brand-chip[data-brand-tone="imas"]{background-color:#b45309;color:#fff}
+.mh-new .brand-chip[data-brand-tone="other"]{background-color:#475569;color:#fff}
+.mh-new .new-classic-table td:nth-child(2){min-width:76px}

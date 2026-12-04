@@ -28,7 +28,7 @@ const { installWorkflowV4 } = require('./workflow-v4');
 const { createAccessNotificationRelay } = require('./access-notifications');
 const { createGalleryThumbnails } = require('./gallery-thumbnails');
 
-const APP_VERSION = '0.20.3';
+const APP_VERSION = '0.20.4';
 const CALENDAR_DEFAULT_COLORS = Object.freeze({
   REQUESTED: '#64748b', BRIEFED: '#0369a1', ASSIGNED: '#6366f1', IN_PRODUCTION: '#2563eb',
   DRAFT_SUBMITTED: '#d97706', IN_REVIEW: '#b45309', REVISION_REQUIRED: '#dc2626',
