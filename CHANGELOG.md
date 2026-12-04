@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.1 — 2026-12-04
+
+- New: tab Pekerjaan berdasarkan role dengan jumlah penuh dari backend dan pagination.
+- New: daftar Konten berbentuk tabel Classic di desktop, baris ringkas di mobile, tab status, filter brand/channel/cari dan pengurutan.
+- Tab tetap terlihat di bawah header, filter dipertahankan selama sesi halaman; daftar diperbarui ketika modal ditutup.
+- Tidak mengubah workflow, data, hak akses atau frontend Classic.
+
 ## 0.20.0 — 2026-12-04
 
 - Menambahkan pilihan Classic dan New saat login AXINDO ID; akun lokal tetap Classic.
