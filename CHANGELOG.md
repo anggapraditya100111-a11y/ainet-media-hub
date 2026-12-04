@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0 — 2026-12-04
+
+- Menambahkan pilihan Classic dan New saat login AXINDO ID; akun lokal tetap Classic.
+- New menyediakan navigasi mobile-first, pekerjaan per role, kartu konten, filter, dan tab detail.
+- Menggunakan backend, session, database dan penyimpanan media yang sama. Tidak menambah migrasi database.
+- Menambahkan script rollout dengan prebuild, backup database, health check, dan rollback image.
+
 ## 0.19.0 — 2026-11-30
 
 - Memisahkan kolom dan filter Brand/Channel serta mendukung pencarian dan pengurutan berdasarkan brand.
