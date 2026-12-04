@@ -240,6 +240,18 @@ test('login OIDC membuat akun, role, sesi, dan logout AXINDO ID', { timeout: 30_
   assert.equal(bootstrap.user.email, 'media@axindo.my.id');
   assert.equal(bootstrap.user.authSource, 'OIDC');
   assert.equal(bootstrap.user.role, 'COORDINATOR');
+  const anonymousNew = await fetch(`${appUrl}/new/`, { redirect: 'manual' });
+  assert.equal(anonymousNew.status, 302);
+  assert.equal(anonymousNew.headers.get('location'), '/?view=new');
+  for (const userCookie of [sessionCookie, handoffSession]) {
+    const newPage = await fetch(`${appUrl}/new/`, { headers: { cookie: userCookie }, redirect: 'manual' });
+    assert.equal(newPage.status, 200);
+    assert.match(await newPage.text(), /src="\/new\/new\.js/);
+    const workList = await fetch(`${appUrl}/api/contents?work=1`, { headers: { cookie: userCookie } });
+    assert.equal(workList.status, 200);
+    assert.ok(Array.isArray((await workList.json()).items));
+  }
+
 
   const popupChannel = `mh_${'a'.repeat(48)}`;
   const popupStart = await fetch(`${appUrl}/api/auth/oidc/start?mode=popup&channel=${popupChannel}`, { redirect: 'manual' });
@@ -277,6 +289,13 @@ test('login OIDC membuat akun, role, sesi, dan logout AXINDO ID', { timeout: 30_
   assert.equal(adminLogin.status, 200);
   const adminCookie = cookie(adminLogin, 'mh_session');
   assert.ok(adminCookie);
+  const localNew = await fetch(`${appUrl}/new/index.html`, { headers: { cookie: adminCookie }, redirect: 'manual' });
+  assert.equal(localNew.status, 302);
+  assert.equal(localNew.headers.get('location'), '/?view=classic');
+  const classicPage = await fetch(`${appUrl}/`, { headers: { cookie: adminCookie } });
+  assert.equal(classicPage.status, 200);
+  assert.match(await classicPage.text(), /data-interface="classic"/);
+
 
   const adminChangesHandoffPassword = await fetch(`${appUrl}/api/users/${handoffBootstrap.user.id}`, {
     method: 'PATCH', headers: { cookie: adminCookie, 'content-type': 'application/json' },

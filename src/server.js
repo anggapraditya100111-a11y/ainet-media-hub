@@ -28,7 +28,7 @@ const { installWorkflowV4 } = require('./workflow-v4');
 const { createAccessNotificationRelay } = require('./access-notifications');
 const { createGalleryThumbnails } = require('./gallery-thumbnails');
 
-const APP_VERSION = '0.19.0';
+const APP_VERSION = '0.20.0';
 const CALENDAR_DEFAULT_COLORS = Object.freeze({
   REQUESTED: '#64748b', BRIEFED: '#0369a1', ASSIGNED: '#6366f1', IN_PRODUCTION: '#2563eb',
   DRAFT_SUBMITTED: '#d97706', IN_REVIEW: '#b45309', REVISION_REQUIRED: '#dc2626',
@@ -913,6 +913,10 @@ app.get('/api/contents', authRequired, (req, res) => {
     req.query.sort === 'brandDesc' ? 'b.code COLLATE NOCASE DESC, c.updated_at DESC' : 'c.updated_at DESC';
   const rows = db.prepare(`${CONTENT_SELECT} WHERE ${conditions.join(' AND ')} ORDER BY ${orderBy}, c.id DESC LIMIT ?`)
     .all(...params, limit).map(serializeContent);
+  if (req.query.work === '1') {
+    const pending = db.prepare("SELECT COUNT(*) AS count FROM publication_schedules WHERE content_id=? AND uploader_id=? AND status='SCHEDULED'");
+    for (const row of rows) row.pendingUploadsForMe = Number(pending.get(row.id, req.user.id).count);
+  }
   res.json({ items: rows });
 });
 

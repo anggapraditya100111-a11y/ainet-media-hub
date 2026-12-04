@@ -20,3 +20,6 @@ The Classic JS is the compatibility layer at v0.19.0. Revalidate New after upgra
 - Mobile: 360/390/768 widths; touch targets, safe area, modal scroll, native file/date selection, rotation, dark mode.
 - Work queue is an initial client-side classification of authorized records, bounded by existing API limit 250; validate assigned director/schedule semantics against representative data.
 - Detailed transaction forms and media/calendar/admin screens reuse Classic renderer with New CSS; further redesign may be needed after UAT.
+
+## Rollout 0.20.0
+Run `bash deploy-new.sh` from the updated main checkout. It prebuilds while the old container runs, creates a database backup, replaces only the Media Hub container, checks health and rolls the image back if startup fails. Review live data/mobile operation after deployment. No second backend or database volume is created.

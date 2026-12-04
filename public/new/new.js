@@ -1,7 +1,7 @@
 (function(){
   'use strict';
-  const classicOpenPage = openPage, classicNavigation = renderNavigation, classicShowLogin = showLogin,
-        classicShowApp = showApp, classicDetail = showContentDetail, classicModal = openModal, classicClose = closeModal;
+  const classicOpenPage = openPage, classicShowLogin = showLogin,
+        classicShowApp = showApp, classicDetail = showContentDetail, classicModal = openModal;
   const main = [
     ['work','Pekerjaan','✓'],['contents','Konten','▤'],['calendar','Kalender','▦'],['media','Media','▣'],['account','Akun','○']
   ];
@@ -90,12 +90,12 @@
     if((role==='ASSISTANT_COORDINATOR'||role==='VENDOR')&&assigned&&['REQUESTED','BRIEFED','ASSIGNED','IN_PRODUCTION'].includes(s))return 'Tugas produksi';
     if(coordinator&&s==='APPROVED')return 'Konten final';
     if(coordinator&&['REQUESTED','BRIEFED','ASSIGNED','IN_PRODUCTION'].includes(s))return 'Pantau produksi';
-    if((role==='UPLOADER'||role==='ASSISTANT_COORDINATOR')&&s==='SCHEDULED')return 'Jadwal publikasi';
+    if((role==='UPLOADER'||role==='ASSISTANT_COORDINATOR')&&s==='SCHEDULED'&&item.pendingUploadsForMe>0)return 'Jadwal publikasi';
     if(coordinator&&s==='SCHEDULED')return 'Pantau publikasi';
     return null;
   }
   async function renderWork(){
-    const data=await api('/api/contents?limit=250&status='+encodeURIComponent(activeStatuses().join(',')));
+    const data=await api('/api/contents?work=1&limit=250&status='+encodeURIComponent(activeStatuses().join(',')));
     if(state.currentPage!=='work')return;
     const buckets=new Map();
     const order=['Perlu review','Perlu persetujuan','Perlu revisi','Tugas produksi','Jadwal publikasi','Konten final','Pantau produksi','Pantau persetujuan','Pantau publikasi'];
@@ -169,10 +169,13 @@
     }
     const tabs=document.createElement('div');tabs.className='new-tabs';tabs.setAttribute('role','tablist');
     const panels=document.createElement('div');panels.className='new-detail-panels';
-    Object.entries(buckets).filter(([,items])=>items.length).forEach(([name,items],i)=>{
+    const visible = Object.entries(buckets).filter(([,items])=>items.length);
+    const initial = state.user.role==='UPLOADER' ? 'File' : 'Ringkasan';
+    const initialIndex=Math.max(0,visible.findIndex(([name])=>name===initial));
+    visible.forEach(([name,items],i)=>{
       const btn=document.createElement('button');btn.type='button';btn.className='new-tab';btn.textContent=name;btn.setAttribute('role','tab');
-      const panel=document.createElement('section');panel.setAttribute('role','tabpanel');items.forEach(s=>panel.append(s));panel.hidden=i!==0;
-      btn.setAttribute('aria-selected',String(i===0));btn.addEventListener('click',()=>{[...tabs.children].forEach(b=>b.setAttribute('aria-selected','false'));[...panels.children].forEach(p=>p.hidden=true);btn.setAttribute('aria-selected','true');panel.hidden=false;});
+      const panel=document.createElement('section');panel.setAttribute('role','tabpanel');items.forEach(s=>panel.append(s));panel.hidden=i!==initialIndex;
+      btn.setAttribute('aria-selected',String(i===initialIndex));btn.addEventListener('click',()=>{[...tabs.children].forEach(b=>b.setAttribute('aria-selected','false'));[...panels.children].forEach(p=>p.hidden=true);btn.setAttribute('aria-selected','true');panel.hidden=false;});
       tabs.append(btn);panels.append(panel);
     });
     // Move existing DOM nodes, not HTML: their original click handlers remain attached.
