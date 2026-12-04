@@ -12,6 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest?v=0.16.0">
   <link rel="icon" href="/favicon.svg?v=0.16.0" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css?v=0.19.0">
+  <link rel="stylesheet" href="/interface-choice.css?v=1">
 </head>
 <body>
   <div class="brand-ribbon" aria-hidden="true"><span></span><span></span></div>
@@ -43,9 +44,10 @@
           <p id="login-description" class="muted">Gunakan AXINDO ID untuk masuk dengan aman.</p>
         </div>
         <div id="oidc-login" class="oidc-login" hidden>
+          <fieldset id="interface-choice" class="interface-choice"><legend>Pilih tampilan AXINDO ID</legend><div><button type="button" data-interface="classic" aria-pressed="true">Classic <small>Tampilan lama</small></button><button type="button" data-interface="new" aria-pressed="false">New <small>Tampilan baru</small></button></div></fieldset>
           <button id="oidc-login-button" class="btn btn-primary btn-wide sso-button" type="button"><span>AX</span>Masuk melalui AXINDO Access</button>
           <p id="popup-login-status" class="sso-caption">Login dibuka melalui popup akses.axindo.my.id.</p>
-          <button id="local-login-toggle" class="link-button" type="button">Login Personal</button>
+          <button id="local-login-toggle" class="link-button" type="button">Login Personal (Classic)</button>
         </div>
         <div id="local-login-fields" class="local-login-fields">
           <label class="field">
@@ -115,5 +117,6 @@
   <div id="loading" class="loading" hidden><span></span><span></span><span></span></div>
 
   <script src="/app.js?v=0.19.0" defer></script>
+  <script src="/interface-choice.js?v=1" defer></script>
 </body>
 </html>

@@ -1,0 +1,22 @@
+# Media Hub New — preview 1
+
+Same domain: / (Classic + login selector), /new/ (SSO-only New), /api/ (unchanged).
+New reuses Classic's existing transaction handlers and API, not a second backend.
+No database changes, migrations, storage copying or permission changes.
+Classic links and public approvals remain unchanged.
+
+## Deployment
+This branch is a preview, not production. Run npm ci and npm run verify on Node 24.
+Test against an isolated copy of production data and media first. Do not run a second backend against the live SQLite volume.
+For initial release, the server adds a guarded /new/ route and login selector; use existing controlled deployment and backup. This requires a short backend restart with existing deployment, not zero downtime.
+Later, New CSS/JS can be served separately behind Nginx with same-origin paths; keep auth guard for HTML and preserve existing /api and login callbacks.
+The Classic JS is the compatibility layer at v0.19.0. Revalidate New after upgrades.
+
+## Manual acceptance
+- SSO Classic / New selection, local account forced to Classic, direct /new/ access before login.
+- Coordinator assigns vendor and assistant, assistant uploads result, review/revision and selected final files, director link/PIN approval.
+- Publish per channel without proof, compare Classic/New data and status in both directions.
+- Verify role scope, delegated review, approval links, large media upload, logout, media preview, existing records.
+- Mobile: 360/390/768 widths; touch targets, safe area, modal scroll, native file/date selection, rotation, dark mode.
+- Work queue is an initial client-side classification of authorized records, bounded by existing API limit 250; validate assigned director/schedule semantics against representative data.
+- Detailed transaction forms and media/calendar/admin screens reuse Classic renderer with New CSS; further redesign may be needed after UAT.

@@ -3090,6 +3090,14 @@ app.use(['/share.html', '/approval.html'], (_req, res, next) => {
 });
 
 const publicDir = path.join(process.cwd(), 'public');
+// New is an alternative presentation of the same authenticated application.
+app.get(['/new', '/new/', '/new/index.html'], (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!req.user) return res.redirect(302, '/?view=new');
+  if (!['OIDC', 'ACCESS'].includes(req.user.authSource)) return res.redirect(302, '/?view=classic');
+  return res.sendFile(path.join(publicDir, 'new', 'index.html'));
+});
+
 app.use(express.static(publicDir, {
   etag: true,
   setHeaders: (res, filePath) => {
