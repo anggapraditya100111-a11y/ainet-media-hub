@@ -21,7 +21,7 @@ test('New preserves production, review and upload action handlers',()=>{
   assert.match(code,/showSimpleContentForm/);
   assert.match(code,/classicDetail/);
   assert.match(code,/hasAssistantDelegation/);
-  assert.match(code,/production_assistant_id/);
+  assert.match(read('src/new-work.js'),/production_assistant_id/);
   assert.match(code,/classicOpenPage/);
 });
 
