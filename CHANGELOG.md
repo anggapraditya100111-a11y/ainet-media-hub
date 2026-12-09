@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.5 — 2026-12-09
+
+- New: tambah beberapa foto/video Raw Footage secara bertahap dengan daftar file, hapus sebelum upload, jumlah dan ukuran total.
+- Metadata bersama, tiap file menjadi aset Raw Footage terpisah melalui API lama; upload berurutan dengan status masing-masing file.
+- File yang sudah berhasil tidak diunggah ulang saat melanjutkan antrean; kegagalan jaringan yang tidak pasti memerlukan pemeriksaan galeri.
+- Classic, database, hak akses dan storage tetap sama.
+
 ## 0.20.4 — 2026-12-04
 
 - New: memperbaiki nama Brand yang tidak terlihat pada tabel Konten, kartu Pekerjaan dan daftar mobile.
