@@ -102,3 +102,27 @@ test('New brand labels have CSP-safe colors and readable master fallback',()=>{
  assert.match(css,/data-brand-tone="imas"\]\{background-color:#b45309;color:#fff/);
  assert.match(read('src/server.js'),/styleSrc: \["'self'"\]/);
 });
+
+test('New raw footage queue accumulates selections and retries only unfinished confirmed failures',async()=>{
+ const code=read('public/new/new.js');
+ const start=code.indexOf('  function appendFootageFiles(');
+ const end=code.indexOf('  showRawFootageForm=function()',start);
+ assert.ok(start>=0&&end>start);
+ const {appendFootageFiles,uploadFootageQueue}=vm.runInNewContext(code.slice(start,end)+';({appendFootageFiles,uploadFootageQueue})');
+ const a={name:'a.jpg',size:10,lastModified:1},b={name:'b.mp4',size:20,lastModified:2},c={name:'c.jpg',size:30,lastModified:3};
+ const queue=[];
+ assert.equal(appendFootageFiles(queue,[a]),1);
+ assert.equal(appendFootageFiles(queue,[a,b,c]),2);
+ assert.equal(queue.length,3);
+ const calls=[];
+ await uploadFootageQueue(queue,async file=>{calls.push(file.name);if(file===b)throw Object.assign(new Error('invalid'),{status:400});return {code:'OK'}},()=>{});
+ assert.deepEqual(queue.map(row=>row.status),['done','failed','pending']);
+ await uploadFootageQueue(queue,async file=>{calls.push(file.name);if(file===c)throw new Error('network');return {code:'OK'}},()=>{});
+ assert.deepEqual(queue.map(row=>row.status),['done','done','uncertain']);
+ await uploadFootageQueue(queue,async file=>{calls.push(file.name);return {}},()=>{});
+ assert.deepEqual(calls,['a.jpg','b.mp4','b.mp4','c.jpg']);
+ assert.match(code,/body\.append\('file',file\)/);
+ assert.match(code,/api\('\/api\/raw-footage'/);
+ assert.match(code,/data-add-footage/);
+ assert.match(read('src/server.js'),/rawFootageUpload\.single\('file'\)/);
+});

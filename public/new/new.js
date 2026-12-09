@@ -170,6 +170,104 @@
   // Sticky tabs sit under the actual header height, including mobile safe-area.
   const topbar=document.querySelector('.topbar');
   if(topbar&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>document.documentElement.style.setProperty('--new-header-height',topbar.getBoundingClientRect().height+'px')).observe(topbar);
+  // New only: one queue, one metadata form, one existing API request per file.
+  function appendFootageFiles(queue,files){
+    let added=0;
+    for(const file of files){
+      if(queue.some(row=>row.file.name===file.name&&row.file.size===file.size&&row.file.lastModified===file.lastModified))continue;
+      queue.push({file,status:'pending',message:''});added++;
+    }
+    return added;
+  }
+  async function uploadFootageQueue(queue,send,onChange){
+    for(const row of queue){
+      if(!['pending','failed'].includes(row.status))continue;
+      row.status='uploading';row.message='';onChange();
+      try {
+        const result=await send(row.file);
+        row.status='done';row.message=result?.code||'Tersimpan';onChange();
+      } catch(error){
+        // Network and server errors may mean the server saved the file before the response was lost.
+        // Never silently resend an ambiguous request.
+        row.status=error.status>=400&&error.status<500?'failed':'uncertain';
+        row.message=error.message||'Upload gagal.';
+        onChange();break;
+      }
+    }
+  }
+  showRawFootageForm=function(){
+    if(!has('footage.manage')&&!has('footage.upload'))return;
+    openModal('Tambah Raw Footage', '<form id="new-footage-form"><div class="form-grid">'+
+      '<label class="field full"><span>Judul footage *</span><input name="title" maxlength="200" required placeholder="Contoh: Aktivitas teknisi pemasangan ODP"></label>'+
+      '<label class="field"><span>Kategori *</span><select name="category" required>'+rawFootageCategoryOptions('VIDEO_RAW')+'</select></label>'+
+      '<label class="field"><span>Brand</span><select name="brandId"><option value="">Umum / semua brand</option>'+brandOptions()+'</select></label>'+
+      '<label class="field"><span>Tanggal pengambilan</span><input type="date" name="capturedAt"></label>'+
+      '<label class="field"><span>Lokasi</span><input name="location" maxlength="200" placeholder="Contoh: POP Pringsewu"></label>'+
+      '<label class="field full"><span>Tag</span><input name="tags" maxlength="500" placeholder="teknisi, odp, instalasi"></label>'+
+      '<label class="field full"><span>Deskripsi</span><textarea name="description" maxlength="2000"></textarea></label></div>'+
+      '<section class="new-footage-queue"><h3>File foto / video *</h3><p class="muted">Metadata di atas dipakai untuk setiap file. Setiap file menjadi satu Raw Footage tersendiri.</p>'+
+      '<input type="file" id="new-footage-picker" accept="image/*,video/*" multiple hidden>'+
+      '<button type="button" class="btn btn-ghost new-footage-add" data-add-footage>＋ Tambah File</button>'+
+      '<div data-footage-files class="new-footage-files"></div><p data-footage-summary class="new-footage-summary" role="status" aria-live="polite"></p></section>'+
+      '<div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Batal</button><button type="submit" class="btn btn-primary" data-save-footage>Simpan Footage</button></div></form>', 'Raw Footage');
+    const form=document.getElementById('new-footage-form'),picker=form.querySelector('#new-footage-picker'),list=form.querySelector('[data-footage-files]'),summary=form.querySelector('[data-footage-summary]'),save=form.querySelector('[data-save-footage]'),add=form.querySelector('[data-add-footage]');
+    const modal=document.getElementById('modal'),queue=[];
+    let busy=false;
+    const statuses={pending:'Siap upload',uploading:'Mengunggah…',done:'Berhasil',failed:'Gagal',uncertain:'Status belum pasti'};
+    function render(){
+      const done=queue.filter(row=>row.status==='done').length;
+      list.innerHTML=queue.length?queue.map((row,index)=>'<div class="new-footage-file"><span class="new-footage-file-icon" aria-hidden="true">'+(row.file.type.startsWith('video/')?'▷':'▧')+'</span><div class="new-footage-file-copy"><strong>'+escapeHtml(row.file.name)+'</strong><small>'+fileSize(row.file.size)+' · <span data-upload-state="'+row.status+'">'+statuses[row.status]+'</span></small>'+(row.message?'<small>'+escapeHtml(row.message)+'</small>':'')+(row.status==='uncertain'?'<small>Periksa galeri sebelum memilih ulang file ini agar tidak terjadi duplikasi.</small>':'')+'</div>'+(!busy&&['pending','failed','uncertain'].includes(row.status)?'<button type="button" class="btn btn-ghost btn-small" data-remove-footage="'+index+'" aria-label="Hapus '+attr(row.file.name)+'">Hapus</button>':'')+'</div>').join(''):'<p class="muted">Belum ada file yang dipilih.</p>';
+      summary.textContent=queue.length?number(queue.length)+' file dipilih · '+number(done)+' berhasil · '+fileSize(queue.reduce((total,row)=>total+row.file.size,0)):'';
+      const pending=queue.filter(row=>['pending','failed'].includes(row.status)).length;
+      save.textContent=busy?'Mengunggah…':pending?'Upload '+number(pending)+' File':'Simpan Footage';
+      save.disabled=busy||!pending;
+      add.disabled=busy;picker.disabled=busy;
+      list.querySelectorAll('[data-remove-footage]').forEach(btn=>btn.addEventListener('click',()=>{if(!busy){queue.splice(Number(btn.dataset.removeFootage),1);render();}}));
+    }
+    add.addEventListener('click',()=>picker.click());
+    picker.addEventListener('change',()=>{
+      const selected=[...picker.files];
+      appendFootageFiles(queue,selected);
+      picker.value='';render();
+    });
+    const protectClose=event=>{
+      if(!busy||!form.isConnected)return;
+      if(event.type==='keydown'&&event.key!=='Escape')return;
+      if(event.type==='click'&&!event.target.closest('[data-close-modal]'))return;
+      event.preventDefault();event.stopImmediatePropagation();
+    };
+    const warnUnload=event=>{if(busy){event.preventDefault();event.returnValue='';}};
+    form.querySelector('[data-close-modal]').addEventListener('click',closeModal);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(busy||!queue.some(row=>['pending','failed'].includes(row.status)))return;
+      const metadata=new FormData(form);
+      const fields=[...form.querySelectorAll('.form-grid input,.form-grid select,.form-grid textarea')];
+      busy=true;fields.forEach(field=>field.disabled=true);
+      modal.addEventListener('click',protectClose,true);document.addEventListener('keydown',protectClose,true);window.addEventListener('beforeunload',warnUnload);
+      render();
+      try{
+        await uploadFootageQueue(queue,async file=>{
+          const body=new FormData();
+          for(const [key,value] of metadata)body.append(key,value);
+          body.append('file',file);
+          return api('/api/raw-footage',{method:'POST',body});
+        },render);
+      }finally{
+        busy=false;fields.forEach(field=>field.disabled=false);
+        modal.removeEventListener('click',protectClose,true);document.removeEventListener('keydown',protectClose,true);window.removeEventListener('beforeunload',warnUnload);
+        if(form.isConnected)render();
+      }
+      if(!form.isConnected)return;
+      if(queue.every(row=>row.status==='done')){
+        toast(number(queue.length)+' Raw Footage berhasil ditambahkan.');
+        closeModal();await openPage('raw-footage');
+      }else{
+        toast('Upload belum selesai. Periksa status file; file berhasil tidak akan diunggah ulang.',true);
+      }
+    });
+    render();
+  };
   function renderMedia(){
     const choices=[['library','Media Library','Foto, video dan aset final'],['raw-footage','Raw Footage','Bahan produksi mentah']].filter(([id])=>allowed(id));
     page.innerHTML='<div class="new-heading"><h2>Media</h2></div><div class="new-choice-list">'+choices.map(([id,t,d])=>'<button class="new-choice" data-section="'+id+'"><strong>'+t+'</strong><small>'+d+'</small><span>›</span></button>').join('')+'</div>';
