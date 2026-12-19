@@ -31,9 +31,11 @@ with tempfile.TemporaryDirectory() as tmp:
         shutil.rmtree(dark)
     shutil.copytree(tmp / 'svg', dark)
 
+# CSS custom-property URL values are resolved relative to the stylesheet that uses var(),
+# not the stylesheet that defines it. Root-relative URLs keep all icon requests under /new/icons/.
 # CSS variables choose assets without inline styles or script-time theme logic (strict CSP).
 rules = ['/* Generated from icons.json. New Media Hub only. */']
 for icon in source['icons']:
     name = icon['name']
-    rules.append(f'.mh-new [data-mh-icon="{name}"]{{--mh-icon-light:url("svg/{name}.svg");--mh-icon-dark:url("svg-dark/{name}.svg")}}')
+    rules.append(f'.mh-new [data-mh-icon="{name}"]{{--mh-icon-light:url("/new/icons/svg/{name}.svg");--mh-icon-dark:url("/new/icons/svg-dark/{name}.svg")}}')
 (root / 'assets.css').write_text('\n'.join(rules) + '\n')

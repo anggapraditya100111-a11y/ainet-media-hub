@@ -19,7 +19,12 @@ test('every original icon has both theme assets and CSP-safe mapping',()=>{
       assert.match(svg,/<svg[^>]*viewBox="0 0 24 24"/);
       assert.match(svg,/<linearGradient/);
       assert.doesNotMatch(svg,/<script|<foreignObject|\bstyle=|\bonload=/i);
-      assert.ok(assets.includes(dir+'/'+name+'.svg'));
+      const absoluteIconURL='/new/icons/'+dir+'/'+name+'.svg';
+      // var() references are resolved against new.css, not the declaration stylesheet.
+      const iconRule=assets.split('\n').find(line=>line.includes('data-mh-icon="'+name+'"'));
+      const theme=dir==='svg'?'light':'dark';
+      assert.ok(iconRule.includes('--mh-icon-'+theme+':url("'+absoluteIconURL+'")'),iconRule);
+      assert.equal(new URL(absoluteIconURL,'https://mediahub.example/new/new.css').pathname,absoluteIconURL);
     }
     assert.match(icons.html(name),/aria-hidden="true"/);
   }
@@ -32,7 +37,7 @@ test('every original icon has both theme assets and CSP-safe mapping',()=>{
 test('New only loads assets and covers navigation, workflow, file and action semantics',()=>{
   const classic=read('public/index.html'), modern=read('public/new/index.html');
   assert.doesNotMatch(classic,/icons-ui\.js|icons\/assets\.css|mh3d-icon/);
-  assert.match(modern,/href="\/new\/icons\/assets\.css\?v=1"/);
+  assert.match(modern,/href="\/new\/icons\/assets\.css\?v=2"/);
   assert.ok(modern.indexOf('/new/icons-ui.js')<modern.indexOf('/new/new.js'));
   for(const [label,expected] of Object.entries({
     '＋ Tambah File':'upload','＋ Buat Konten':'add','Hapus Permanen':'trash','Unduh File Asli':'download','Simpan Footage':'save','Cari / Terapkan':'search',
