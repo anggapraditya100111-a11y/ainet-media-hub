@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.7 — 2026-12-19
+
+- New: memperbaiki path URL ikon SVG yang sebelumnya salah ketika variabel CSS dipakai dari stylesheet berbeda. Mode terang dan gelap menggunakan URL absolut dari root aplikasi.
+- Cache-bust stylesheet aset, uji HTTP seluruh 116 SVG beserta MIME, dan pemeriksaan aset saat deploy.
+- Classic, database, API dan alur pekerjaan tidak berubah.
+
 ## 0.20.6 — 2026-12-19
 
 - New: 58 ikon SVG orisinal Soft 3D Gradient, warna AINET/IMAS, mode terang/gelap, termasuk menu, aksi, file, status, review, kalender, dan notifikasi.

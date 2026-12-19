@@ -75,6 +75,22 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   t.after(() => { child.kill('SIGTERM'); fs.rmSync(runtime, { recursive: true, force: true }); });
   await waitForHealth(baseUrl, child);
 
+  await t.test('Icon asset paths resolve to real SVG responses in both themes', async () => {
+    const css = await request(baseUrl, '/new/icons/assets.css?v=2');
+    assert.equal(css.response.status, 200);
+    assert.match(css.response.headers.get('content-type'), /text\/css/);
+    const urls = [...css.payload.matchAll(/url\("([^"]+)"\)/g)].map(match => match[1]);
+    assert.equal(urls.length, 116);
+    for (const assetPath of urls) {
+      // Wrong paths can return the SPA HTML with HTTP 200; verify actual MIME and SVG body.
+      assert.match(assetPath, /^\/new\/icons\/svg(?:-dark)?\/[a-z0-9-]+\.svg$/);
+      const asset = await request(baseUrl, new URL(assetPath, baseUrl+'/new/new.css').pathname);
+      assert.equal(asset.response.status, 200, assetPath);
+      assert.match(asset.response.headers.get('content-type'), /image\/svg\+xml/, assetPath);
+      assert.match(asset.payload, /<svg[^>]+viewBox="0 0 24 24"/, assetPath);
+    }
+  });
+
   const adminCookie = await login(baseUrl, 'admin', 'Admin12345');
   const coordinatorCookie = await login(baseUrl, 'koordinator', 'Demo12345');
   const assistantCookie = await login(baseUrl, 'asisten', 'Demo12345');
