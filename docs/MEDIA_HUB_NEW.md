@@ -23,3 +23,10 @@ The Classic JS is the compatibility layer at v0.19.0. Revalidate New after upgra
 
 ## Rollout 0.20.0
 Run `bash deploy-new.sh` from the updated main checkout. It prebuilds while the old container runs, creates a database backup, replaces only the Media Hub container, checks health and rolls the image back if startup fails. Review live data/mobile operation after deployment. No second backend or database volume is created.
+
+## Icon system — 0.20.6
+- New-only assets and original source: `public/new/icons/` (`icons.json`, `icon-style.json`, `svg/`, `svg-dark/`, sprite and review catalog).
+- The existing authentication, permissions and workflows are unchanged. Classic does not load the icon stylesheet or renderer.
+- Use `MediaHubIcons.html('work')` in New templates next to visible text (decorative icon); icon-only controls retain their aria-label.
+- To modify a drawing, edit the source and run `python3 public/new/icons/build-themes.py /path/to/generate-icons`. Commit the source, generated assets, and CSS together.
+- Review the icon catalog at `/new/icons/catalog.html`, and verify mobile navigation, dark mode, forms and media preview after rollout.

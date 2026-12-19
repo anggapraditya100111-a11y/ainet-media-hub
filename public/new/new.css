@@ -114,3 +114,57 @@
 .mh-new.dark [data-upload-state="failed"],.mh-new.dark [data-upload-state="uncertain"]{color:#fbbf24}
 .mh-new .new-footage-summary{margin:10px 0 0;color:var(--muted)}
 @media(max-width:860px){.mh-new .new-footage-queue{padding:12px}.mh-new .new-footage-file{padding:8px;grid-template-columns:28px minmax(0,1fr) auto}.mh-new .new-footage-file-icon{width:28px;height:28px}.mh-new .new-footage-file .btn{padding:6px 8px;min-height:44px}}
+
+/* 0.20.6 — original Soft 3D Gradient library; background assets honor strict CSP.
+   Size is independent of the labelled control's touch target. */
+.mh-new .mh3d-icon{
+ display:inline-block;inline-size:var(--mh-icon-size,20px);block-size:var(--mh-icon-size,20px);
+ flex:0 0 auto;vertical-align:middle;background-image:var(--mh-icon-light,none);
+ background-repeat:no-repeat;background-position:center;background-size:contain;
+ pointer-events:none;
+}
+.mh-new.dark .mh3d-icon,.mh-new .sidebar .mh3d-icon,.mh-new .media-preview-panel .mh3d-icon,
+.mh-new .btn-primary>.mh3d-icon,.mh-new .btn-secondary>.mh3d-icon,
+.mh-new .btn-success>.mh3d-icon,.mh-new .btn-danger>.mh3d-icon,
+.mh-new .new-tab[aria-selected="true"]>.mh3d-icon,.mh-new .new-status-tab[aria-pressed="true"]>.mh3d-icon{
+ background-image:var(--mh-icon-dark,none);
+}
+/* Navy sidebar is dark in both modes, while the account avatar initials and brand marks stay intact. */
+.mh-new .nav-icon{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;opacity:1}
+.mh-new .nav-icon .mh3d-icon,.mh-new .mobile-nav-btn .mh3d-icon{--mh-icon-size:28px}
+.mh-new .mobile-nav-btn>span:first-child{min-width:36px;min-height:30px}
+.mh-new .icon-btn>.mh3d-icon{--mh-icon-size:26px}
+.mh-new .btn>.mh3d-icon{--mh-icon-size:20px;margin-inline-end:5px}
+.mh-new .btn-small>.mh3d-icon{--mh-icon-size:17px;margin-inline-end:3px}
+.mh-new .btn.mh-icon-only>.mh3d-icon{margin-inline-end:0}
+.mh-new .new-create>.mh3d-icon,.mh-new .new-footage-add>.mh3d-icon{--mh-icon-size:24px}
+.mh-new .new-choice.has-mh-choice-icon{padding-inline-start:65px}
+.mh-new .new-choice>.mh-choice-icon{
+ position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);--mh-icon-size:36px;
+}
+.mh-new .new-card-arrow .mh3d-icon,.mh-new .new-choice>span:last-child .mh3d-icon{--mh-icon-size:19px}
+.mh-new .new-card-arrow,.mh-new .new-choice>span:last-child{opacity:.9;line-height:1}
+.mh-new .new-mobile-row>span:last-child .mh3d-icon{--mh-icon-size:12px}
+.mh-new .new-footage-file-icon .mh3d-icon{--mh-icon-size:26px}
+.mh-new .new-review-icon .mh3d-icon{--mh-icon-size:32px}
+.mh-new .file-icon .mh3d-icon,.mh-new .metric-icon .mh3d-icon,.mh-new .logout-choice-icon .mh3d-icon{--mh-icon-size:34px}
+.mh-new .asset-thumbnail-fallback .mh3d-icon{--mh-icon-size:58px}
+.mh-new .asset-thumbnail-play .mh3d-icon{--mh-icon-size:35px;background-image:var(--mh-icon-dark,none)}
+.mh-new .empty-icon .mh3d-icon{--mh-icon-size:46px}
+.mh-new .success-mark .mh3d-icon{--mh-icon-size:51px}
+.mh-new [data-notification-link]>.avatar .mh3d-icon{--mh-icon-size:29px;background-image:var(--mh-icon-dark,none)}
+.mh-new .new-tab>.mh3d-icon,.mh-new .new-status-tab>.mh3d-icon{--mh-icon-size:18px;margin-inline-end:4px}
+.mh-new .new-status-tab>.mh3d-icon{margin-inline-end:0}
+.mh-new .status>.mh3d-icon,.mh-new .new-state>.mh3d-icon,.mh-new [data-upload-state]>.mh3d-icon,
+.mh-new .vendor-edit-badge>.mh3d-icon{--mh-icon-size:16px;margin-inline-end:2px}
+.mh-new .toast>.mh3d-icon{--mh-icon-size:23px;margin-inline-end:6px;background-image:var(--mh-icon-dark,none)}
+.mh-new button:disabled .mh3d-icon{opacity:.65}
+@media(max-width:860px){
+ .mh-new .new-mobile-row{grid-template-columns:minmax(0,1fr) minmax(0,auto) 12px}
+ .mh-new .metric-icon .mh3d-icon{--mh-icon-size:27px}
+ .mh-new .new-choice.has-mh-choice-icon{padding-inline-start:62px}
+ .mh-new .new-choice>.mh-choice-icon{--mh-icon-size:34px}
+ .mh-new .new-review-icon .mh3d-icon{--mh-icon-size:29px}
+ .mh-new .new-footage-file-icon .mh3d-icon{--mh-icon-size:23px}
+ .mh-new .topbar-actions .btn>.mh3d-icon{--mh-icon-size:16px;margin-inline-end:2px}
+}

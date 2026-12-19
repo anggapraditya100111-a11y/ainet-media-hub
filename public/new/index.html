@@ -12,7 +12,8 @@
   <link rel="manifest" href="/manifest.webmanifest?v=0.16.0">
   <link rel="icon" href="/favicon.svg?v=0.16.0" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css?v=0.20.0">
-  <link rel="stylesheet" href="/new/new.css?v=6">
+  <link rel="stylesheet" href="/new/icons/assets.css?v=1">
+  <link rel="stylesheet" href="/new/new.css?v=7">
 </head>
 <body class="mh-new">
   <div class="brand-ribbon" aria-hidden="true"><span></span><span></span></div>
@@ -72,7 +73,7 @@
           <div id="brand-mark" class="brand-mark">AM</div>
           <div><strong id="sidebar-brand">AXINDO</strong><span>MEDIA HUB</span></div>
         </div>
-        <button id="nav-close" class="icon-btn nav-close" aria-label="Tutup menu">×</button>
+        <button id="nav-close" class="icon-btn nav-close" aria-label="Tutup menu"><span class="mh3d-icon" data-mh-icon="close" aria-hidden="true"></span></button>
       </div>
       <div class="brand-pair sidebar-brands"><span class="ainet">AINET</span><span class="imas">IMAS</span></div>
       <nav id="navigation" class="navigation" aria-label="Menu utama"></nav>
@@ -89,13 +90,13 @@
     <main class="main-shell">
       <header class="topbar">
         <div class="topbar-start">
-          <button id="menu-toggle" class="icon-btn menu-toggle" aria-label="Buka menu">☰</button>
+          <button id="menu-toggle" class="icon-btn menu-toggle" aria-label="Buka menu"><span class="mh3d-icon" data-mh-icon="menu" aria-hidden="true"></span></button>
           <div class="mobile-app-mark" aria-hidden="true">AM</div>
           <div><p id="page-eyebrow" class="eyebrow">Ruang kerja</p><h1 id="page-title">Media Hub</h1></div>
         </div>
         <div class="topbar-actions">
-          <button id="theme-toggle" class="icon-btn" aria-label="Ganti tema">◐</button>
-          <button id="notifications-button" class="icon-btn notification-button" aria-label="Notifikasi">♢<span id="notification-count" class="notification-count" hidden>0</span></button>
+          <button id="theme-toggle" class="icon-btn" aria-label="Ganti tema"><span class="mh3d-icon" data-mh-icon="theme" aria-hidden="true"></span></button>
+          <button id="notifications-button" class="icon-btn notification-button" aria-label="Notifikasi"><span class="mh3d-icon" data-mh-icon="notifications" aria-hidden="true"></span><span id="notification-count" class="notification-count" hidden>0</span></button>
           <button id="logout-button" class="btn btn-ghost btn-small">Keluar</button>
         </div>
       </header>
@@ -107,7 +108,7 @@
   <div id="modal" class="modal" hidden>
     <div class="modal-backdrop" data-close-modal></div>
     <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <header class="modal-head"><div><p id="modal-eyebrow" class="eyebrow">Media Hub</p><h2 id="modal-title">Detail</h2></div><button class="icon-btn" data-close-modal aria-label="Tutup">×</button></header>
+      <header class="modal-head"><div><p id="modal-eyebrow" class="eyebrow">Media Hub</p><h2 id="modal-title">Detail</h2></div><button class="icon-btn" data-close-modal aria-label="Tutup"><span class="mh3d-icon" data-mh-icon="close" aria-hidden="true"></span></button></header>
       <div id="modal-body" class="modal-body"></div>
     </section>
   </div>
@@ -116,6 +117,7 @@
   <div id="loading" class="loading" hidden><span></span><span></span><span></span></div>
 
   <script src="/app.js?v=0.20.0" defer></script>
-  <script src="/new/new.js?v=6" defer></script>
+  <script src="/new/icons-ui.js?v=1" defer></script>
+  <script src="/new/new.js?v=7" defer></script>
 </body>
 </html>

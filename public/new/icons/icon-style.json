@@ -1,0 +1,199 @@
+{
+  "name": "soft-3d-gradient",
+  "grid": 24,
+  "live": 20,
+  "paint": "fill",
+  "minBar": 2.25,
+  "stroke": {
+    "width": 2.5,
+    "linecap": "round",
+    "linejoin": "round"
+  },
+  "radius": {
+    "outer": 3.25,
+    "inner": 1.5
+  },
+  "prefix": "mh3d",
+  "tones": {
+    "detail": {
+      "fallback": "palette"
+    },
+    "body": {
+      "fallback": "palette"
+    },
+    "accent": {
+      "fallback": "palette"
+    },
+    "success": {
+      "fallback": "palette"
+    },
+    "light": {
+      "fallback": "palette"
+    },
+    "shine": {
+      "fallback": "palette"
+    },
+    "danger": {
+      "fallback": "palette"
+    }
+  },
+  "palette": {
+    "light": {
+      "default": {
+        "body": {
+          "gradient": [
+            "#DBEDFF",
+            "#8CB8FA"
+          ]
+        },
+        "detail": {
+          "gradient": [
+            "#397DE8",
+            "#204C9F"
+          ]
+        },
+        "accent": {
+          "gradient": [
+            "#FFBC72",
+            "#E86D14"
+          ]
+        },
+        "success": {
+          "gradient": [
+            "#41C993",
+            "#117B55"
+          ]
+        },
+        "light": {
+          "gradient": [
+            "#FFFFFF",
+            "#EAF4FF"
+          ]
+        },
+        "shine": {
+          "gradient": [
+            "#FFFFFFB0",
+            "#FFFFFF00"
+          ]
+        },
+        "danger": {
+          "gradient": [
+            "#F98A96",
+            "#B82E46"
+          ]
+        }
+      }
+    },
+    "dark": {
+      "default": {
+        "body": {
+          "gradient": [
+            "#80B4FA",
+            "#4678D7"
+          ]
+        },
+        "detail": {
+          "gradient": [
+            "#E0F2FF",
+            "#89B9FF"
+          ]
+        },
+        "accent": {
+          "gradient": [
+            "#FFD599",
+            "#FB923C"
+          ]
+        },
+        "success": {
+          "gradient": [
+            "#81F0C1",
+            "#29BE87"
+          ]
+        },
+        "light": {
+          "gradient": [
+            "#FFFFFF",
+            "#EAF4FF"
+          ]
+        },
+        "shine": {
+          "gradient": [
+            "#FFFFFFB0",
+            "#FFFFFF00"
+          ]
+        },
+        "danger": {
+          "gradient": [
+            "#FFB2B9",
+            "#F66C7E"
+          ]
+        }
+      }
+    }
+  },
+  "primaryCheck": false,
+  "sizes": [
+    16,
+    20,
+    24,
+    28,
+    48,
+    64
+  ],
+  "darkMode": "class",
+  "darkSelector": [
+    ".dark",
+    ".sidebar"
+  ],
+  "context": {
+    "font": "Inter, ui-sans-serif, system-ui, sans-serif",
+    "radius": 16,
+    "brand": "#2563EB",
+    "onBrand": "#FFFFFF",
+    "surface": "#FFFFFF",
+    "sidebar": "#F4F6FA",
+    "text": "#162037",
+    "border": "#E3E8F1",
+    "surfaceDark": "#121D36",
+    "sidebarDark": "#0B1739",
+    "textDark": "#E8EDF7",
+    "borderDark": "#273451"
+  },
+  "rationale": [
+    {
+      "decision": "Blue and navy; warm orange accent",
+      "because": "AINET uses blue and IMAS orange; the app associates --primary with --blue and --secondary with --orange. Derived light/dark gradient stops preserve these hues.",
+      "source": "public/styles.css:2-24, 75-83"
+    },
+    {
+      "decision": "Rounded filled forms, 24-grid / 20 live",
+      "because": "New cards use 16px radius, navigation 12px; filled forms and 3.25-unit corners match soft surfaces. The requested Soft 3D Gradient uses subtle highlights, no extra tile.",
+      "source": "public/new/new.css:2; user brief"
+    },
+    {
+      "decision": "Dark mode and navy sidebar",
+      "because": "Both themes and an always-navy sidebar need legible contrast, so dark palettes use lighter detailing.",
+      "source": "public/styles.css:110,408"
+    },
+    {
+      "decision": "Sizes 20\u201328 for navigation and actions; 48\u201364 for previews",
+      "because": "Existing nav icons are 19\u201320px; mobile icon containers are 34\u00d728px, so icon geometry uses few large shapes to stay clear.",
+      "source": "public/styles.css:119,440"
+    },
+    {
+      "decision": "Green only for approved results; orange only as accent",
+      "because": "Keep status semantics aligned with existing success and warning colors and avoid using color as the only signal.",
+      "source": "public/styles.css:14-19; public/new/new.css:44-49"
+    },
+    {
+      "decision": "Accessible controls",
+      "because": "Decorative icons retain visible labels or accessible button names; hover/active handled by existing control styling, disabled via opacity.",
+      "source": "public/new/index.html:92-111"
+    },
+    {
+      "decision": "Red gradient for destructive actions",
+      "because": "The existing danger token is #c43d4b. Reserved for destructive or failed states, with a distinct silhouette.",
+      "source": "public/styles.css:18"
+    }
+  ]
+}

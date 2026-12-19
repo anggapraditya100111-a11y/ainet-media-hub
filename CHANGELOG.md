@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.6 — 2026-12-19
+
+- New: 58 ikon SVG orisinal Soft 3D Gradient, warna AINET/IMAS, mode terang/gelap, termasuk menu, aksi, file, status, review, kalender, dan notifikasi.
+- Ikon mengikuti CSP menggunakan aset SVG dan CSS eksternal; tidak mengubah handler, role, alur upload, database, API, maupun tampilan Classic.
+- Katalog dan sumber ikon di `public/new/icons/`; aset terang/gelap dapat dibangun ulang dari sumber.
+
 ## 0.20.5 — 2026-12-09
 
 - New: tambah beberapa foto/video Raw Footage secara bertahap dengan daftar file, hapus sebelum upload, jumlah dan ukuran total.
