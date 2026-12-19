@@ -1,0 +1,414 @@
+{
+  "name": "@axindo/media-hub-new-icons",
+  "style": "soft-3d-gradient",
+  "framework": "svg",
+  "grid": 24,
+  "icons": [
+    {
+      "name": "work",
+      "label": "Pekerjaan",
+      "group": "navigation",
+      "tags": [],
+      "component": "WorkIcon"
+    },
+    {
+      "name": "contents",
+      "label": "Konten",
+      "group": "navigation",
+      "tags": [],
+      "component": "ContentsIcon"
+    },
+    {
+      "name": "calendar",
+      "label": "Kalender",
+      "group": "navigation",
+      "tags": [],
+      "component": "CalendarIcon"
+    },
+    {
+      "name": "media",
+      "label": "Media",
+      "group": "navigation",
+      "tags": [],
+      "component": "MediaIcon"
+    },
+    {
+      "name": "account",
+      "label": "Akun",
+      "group": "navigation",
+      "tags": [],
+      "component": "AccountIcon"
+    },
+    {
+      "name": "notifications",
+      "label": "Notifikasi",
+      "group": "actions",
+      "tags": [],
+      "component": "NotificationsIcon"
+    },
+    {
+      "name": "upload",
+      "label": "Upload / Tambah File",
+      "group": "actions",
+      "tags": [],
+      "component": "UploadIcon"
+    },
+    {
+      "name": "approved",
+      "label": "Final / Setujui",
+      "group": "status",
+      "tags": [],
+      "component": "ApprovedIcon"
+    },
+    {
+      "name": "library",
+      "label": "Media Library",
+      "group": "navigation",
+      "tags": [],
+      "component": "LibraryIcon"
+    },
+    {
+      "name": "footage",
+      "label": "Raw Footage",
+      "group": "navigation",
+      "tags": [],
+      "component": "FootageIcon"
+    },
+    {
+      "name": "settings",
+      "label": "Pengaturan",
+      "group": "navigation",
+      "tags": [],
+      "component": "SettingsIcon"
+    },
+    {
+      "name": "users",
+      "label": "Pengguna & Akses",
+      "group": "navigation",
+      "tags": [],
+      "component": "UsersIcon"
+    },
+    {
+      "name": "vendor",
+      "label": "Vendor",
+      "group": "navigation",
+      "tags": [],
+      "component": "VendorIcon"
+    },
+    {
+      "name": "report",
+      "label": "Laporan & Performa",
+      "group": "navigation",
+      "tags": [],
+      "component": "ReportIcon"
+    },
+    {
+      "name": "audit",
+      "label": "Audit Log",
+      "group": "navigation",
+      "tags": [],
+      "component": "AuditIcon"
+    },
+    {
+      "name": "backup",
+      "label": "Backup Data",
+      "group": "navigation",
+      "tags": [],
+      "component": "BackupIcon"
+    },
+    {
+      "name": "history",
+      "label": "Riwayat",
+      "group": "navigation",
+      "tags": [],
+      "component": "HistoryIcon"
+    },
+    {
+      "name": "trash",
+      "label": "Sampah / Hapus",
+      "group": "actions",
+      "tags": [],
+      "component": "TrashIcon"
+    },
+    {
+      "name": "review",
+      "label": "Review",
+      "group": "status",
+      "tags": [],
+      "component": "ReviewIcon"
+    },
+    {
+      "name": "director",
+      "label": "Ajukan ke Direksi",
+      "group": "status",
+      "tags": [],
+      "component": "DirectorIcon"
+    },
+    {
+      "name": "revision",
+      "label": "Revisi",
+      "group": "status",
+      "tags": [],
+      "component": "RevisionIcon"
+    },
+    {
+      "name": "published",
+      "label": "Tayang / Publikasi",
+      "group": "status",
+      "tags": [],
+      "component": "PublishedIcon"
+    },
+    {
+      "name": "cancelled",
+      "label": "Dibatalkan",
+      "group": "status",
+      "tags": [],
+      "component": "CancelledIcon"
+    },
+    {
+      "name": "production",
+      "label": "Produksi",
+      "group": "status",
+      "tags": [],
+      "component": "ProductionIcon"
+    },
+    {
+      "name": "request",
+      "label": "Permintaan Konten",
+      "group": "status",
+      "tags": [],
+      "component": "RequestIcon"
+    },
+    {
+      "name": "progress",
+      "label": "Progres",
+      "group": "status",
+      "tags": [],
+      "component": "ProgressIcon"
+    },
+    {
+      "name": "clock",
+      "label": "Menunggu / Waktu",
+      "group": "status",
+      "tags": [],
+      "component": "ClockIcon"
+    },
+    {
+      "name": "unread",
+      "label": "Belum Dibaca",
+      "group": "status",
+      "tags": [],
+      "component": "UnreadIcon"
+    },
+    {
+      "name": "add",
+      "label": "Tambah",
+      "group": "actions",
+      "tags": [],
+      "component": "AddIcon"
+    },
+    {
+      "name": "search",
+      "label": "Cari / Terapkan",
+      "group": "actions",
+      "tags": [],
+      "component": "SearchIcon"
+    },
+    {
+      "name": "edit",
+      "label": "Edit / Ubah",
+      "group": "actions",
+      "tags": [],
+      "component": "EditIcon"
+    },
+    {
+      "name": "save",
+      "label": "Simpan",
+      "group": "actions",
+      "tags": [],
+      "component": "SaveIcon"
+    },
+    {
+      "name": "download",
+      "label": "Unduh / Ekspor",
+      "group": "actions",
+      "tags": [],
+      "component": "DownloadIcon"
+    },
+    {
+      "name": "close",
+      "label": "Tutup / Batal",
+      "group": "actions",
+      "tags": [],
+      "component": "CloseIcon"
+    },
+    {
+      "name": "chevron-right",
+      "label": "Berikutnya",
+      "group": "actions",
+      "tags": [],
+      "component": "ChevronRightIcon"
+    },
+    {
+      "name": "chevron-left",
+      "label": "Sebelumnya",
+      "group": "actions",
+      "tags": [],
+      "component": "ChevronLeftIcon"
+    },
+    {
+      "name": "arrow-right",
+      "label": "Lanjut",
+      "group": "actions",
+      "tags": [],
+      "component": "ArrowRightIcon"
+    },
+    {
+      "name": "arrow-left",
+      "label": "Kembali",
+      "group": "actions",
+      "tags": [],
+      "component": "ArrowLeftIcon"
+    },
+    {
+      "name": "menu",
+      "label": "Buka Menu",
+      "group": "actions",
+      "tags": [],
+      "component": "MenuIcon"
+    },
+    {
+      "name": "theme",
+      "label": "Ganti Tema",
+      "group": "actions",
+      "tags": [],
+      "component": "ThemeIcon"
+    },
+    {
+      "name": "logout",
+      "label": "Keluar",
+      "group": "actions",
+      "tags": [],
+      "component": "LogoutIcon"
+    },
+    {
+      "name": "switch-view",
+      "label": "Kembali ke Classic",
+      "group": "actions",
+      "tags": [],
+      "component": "SwitchViewIcon"
+    },
+    {
+      "name": "link",
+      "label": "Bagikan Link",
+      "group": "actions",
+      "tags": [],
+      "component": "LinkIcon"
+    },
+    {
+      "name": "copy",
+      "label": "Salin",
+      "group": "actions",
+      "tags": [],
+      "component": "CopyIcon"
+    },
+    {
+      "name": "refresh",
+      "label": "Muat Ulang / Pulihkan",
+      "group": "actions",
+      "tags": [],
+      "component": "RefreshIcon"
+    },
+    {
+      "name": "filter",
+      "label": "Filter",
+      "group": "actions",
+      "tags": [],
+      "component": "FilterIcon"
+    },
+    {
+      "name": "fullscreen",
+      "label": "Layar Penuh",
+      "group": "actions",
+      "tags": [],
+      "component": "FullscreenIcon"
+    },
+    {
+      "name": "info",
+      "label": "Informasi",
+      "group": "actions",
+      "tags": [],
+      "component": "InfoIcon"
+    },
+    {
+      "name": "image",
+      "label": "Foto",
+      "group": "files",
+      "tags": [],
+      "component": "ImageIcon"
+    },
+    {
+      "name": "video",
+      "label": "Video",
+      "group": "files",
+      "tags": [],
+      "component": "VideoIcon"
+    },
+    {
+      "name": "audio",
+      "label": "Audio",
+      "group": "files",
+      "tags": [],
+      "component": "AudioIcon"
+    },
+    {
+      "name": "pdf",
+      "label": "Dokumen PDF",
+      "group": "files",
+      "tags": [],
+      "component": "PdfIcon"
+    },
+    {
+      "name": "file",
+      "label": "File / Dokumen",
+      "group": "files",
+      "tags": [],
+      "component": "FileIcon"
+    },
+    {
+      "name": "folder",
+      "label": "Folder / Kosong",
+      "group": "files",
+      "tags": [],
+      "component": "FolderIcon"
+    },
+    {
+      "name": "discussion",
+      "label": "Diskusi / Pesan",
+      "group": "actions",
+      "tags": [],
+      "component": "DiscussionIcon"
+    },
+    {
+      "name": "play",
+      "label": "Putar Video",
+      "group": "actions",
+      "tags": [],
+      "component": "PlayIcon"
+    },
+    {
+      "name": "lock",
+      "label": "Akses / Password",
+      "group": "actions",
+      "tags": [],
+      "component": "LockIcon"
+    },
+    {
+      "name": "error",
+      "label": "Kesalahan",
+      "group": "status",
+      "tags": [],
+      "component": "ErrorIcon"
+    }
+  ]
+}

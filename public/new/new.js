@@ -2,8 +2,9 @@
   'use strict';
   const classicOpenPage = openPage, classicShowLogin = showLogin,
         classicShowApp = showApp, classicDetail = showContentDetail, classicModal = openModal;
+  const iconHtml = window.MediaHubIcons?.html || (()=>'');
   const main = [
-    ['work','Pekerjaan','✓'],['contents','Konten','▤'],['calendar','Kalender','▦'],['media','Media','▣'],['account','Akun','○']
+    ['work','Pekerjaan','work'],['contents','Konten','contents'],['calendar','Kalender','calendar'],['media','Media','media'],['account','Akun','account']
   ];
   const groups = [
     ['Produksi',['REQUESTED','BRIEFED','ASSIGNED','IN_PRODUCTION']],
@@ -32,9 +33,9 @@
     if (!state.user) return;
     const list=available();
     const nav=document.getElementById('navigation');
-    nav.innerHTML='<section class="nav-group">'+list.map(([id,label,icon])=>'<button class="nav-btn '+(current()===id?'active':'')+'" data-new-nav="'+id+'"><span class="nav-icon">'+icon+'</span><span>'+label+'</span></button>').join('')+'</section>';
+    nav.innerHTML='<section class="nav-group">'+list.map(([id,label,icon])=>'<button class="nav-btn '+(current()===id?'active':'')+'" data-new-nav="'+id+'" '+(current()===id?'aria-current="page"':'')+'><span class="nav-icon">'+iconHtml(icon)+'</span><span>'+label+'</span></button>').join('')+'</section>';
     const mobile=document.getElementById('mobile-navigation');
-    mobile.innerHTML=list.map(([id,label,icon])=>'<button class="mobile-nav-btn '+(current()===id?'active':'')+'" data-new-nav="'+id+'" '+(current()===id?'aria-current="page"':'')+'><span>'+icon+'</span><small>'+label+'</small></button>').join('');
+    mobile.innerHTML=list.map(([id,label,icon])=>'<button class="mobile-nav-btn '+(current()===id?'active':'')+'" data-new-nav="'+id+'" '+(current()===id?'aria-current="page"':'')+'><span>'+iconHtml(icon)+'</span><small>'+label+'</small></button>').join('');
     document.querySelectorAll('[data-new-nav]').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.newNav)));
   };
   openPage = async function(id){
@@ -216,7 +217,7 @@
     const statuses={pending:'Siap upload',uploading:'Mengunggah…',done:'Berhasil',failed:'Gagal',uncertain:'Status belum pasti'};
     function render(){
       const done=queue.filter(row=>row.status==='done').length;
-      list.innerHTML=queue.length?queue.map((row,index)=>'<div class="new-footage-file"><span class="new-footage-file-icon" aria-hidden="true">'+(row.file.type.startsWith('video/')?'▷':'▧')+'</span><div class="new-footage-file-copy"><strong>'+escapeHtml(row.file.name)+'</strong><small>'+fileSize(row.file.size)+' · <span data-upload-state="'+row.status+'">'+statuses[row.status]+'</span></small>'+(row.message?'<small>'+escapeHtml(row.message)+'</small>':'')+(row.status==='uncertain'?'<small>Periksa galeri sebelum memilih ulang file ini agar tidak terjadi duplikasi.</small>':'')+'</div>'+(!busy&&['pending','failed','uncertain'].includes(row.status)?'<button type="button" class="btn btn-ghost btn-small" data-remove-footage="'+index+'" aria-label="Hapus '+attr(row.file.name)+'">Hapus</button>':'')+'</div>').join(''):'<p class="muted">Belum ada file yang dipilih.</p>';
+      list.innerHTML=queue.length?queue.map((row,index)=>'<div class="new-footage-file"><span class="new-footage-file-icon" aria-hidden="true">'+iconHtml(row.file.type.startsWith('video/')?'video':'image')+'</span><div class="new-footage-file-copy"><strong>'+escapeHtml(row.file.name)+'</strong><small>'+fileSize(row.file.size)+' · <span data-upload-state="'+row.status+'">'+statuses[row.status]+'</span></small>'+(row.message?'<small>'+escapeHtml(row.message)+'</small>':'')+(row.status==='uncertain'?'<small>Periksa galeri sebelum memilih ulang file ini agar tidak terjadi duplikasi.</small>':'')+'</div>'+(!busy&&['pending','failed','uncertain'].includes(row.status)?'<button type="button" class="btn btn-ghost btn-small" data-remove-footage="'+index+'" aria-label="Hapus '+attr(row.file.name)+'">Hapus</button>':'')+'</div>').join(''):'<p class="muted">Belum ada file yang dipilih.</p>';
       summary.textContent=queue.length?number(queue.length)+' file dipilih · '+number(done)+' berhasil · '+fileSize(queue.reduce((total,row)=>total+row.file.size,0)):'';
       const pending=queue.filter(row=>['pending','failed'].includes(row.status)).length;
       save.textContent=busy?'Mengunggah…':pending?'Upload '+number(pending)+' File':'Simpan Footage';
@@ -301,9 +302,9 @@
     const form=document.getElementById('coordinator-review-form');
     if(!form)return;
     const choices={
-      APPROVED:{icon:'✓',tone:'final',description:'Setujui dan simpan ke Media Library.'},
-      DIRECTOR:{icon:'↗',tone:'director',description:'Ajukan persetujuan kepada Direksi.'},
-      REVISION:{icon:'↻',tone:'revision',description:'Kembalikan hasil untuk diperbaiki dengan catatan.'}
+      APPROVED:{icon:'approved',tone:'final',description:'Setujui dan simpan ke Media Library.'},
+      DIRECTOR:{icon:'director',tone:'director',description:'Ajukan persetujuan kepada Direksi.'},
+      REVISION:{icon:'revision',tone:'revision',description:'Kembalikan hasil untuk diperbaiki dengan catatan.'}
     };
     const radios=[...form.querySelectorAll('input[type="radio"][name="decision"]')];
     if(!radios.length)return;
@@ -335,7 +336,7 @@
       const icon=document.createElement('span');
       icon.className='new-review-icon';
       icon.setAttribute('aria-hidden','true');
-      icon.textContent=choice.icon;
+      icon.innerHTML=iconHtml(choice.icon);
       label.prepend(icon);
     }
     form.querySelector('.form-section .check-row')?.classList.add('new-review-files');
