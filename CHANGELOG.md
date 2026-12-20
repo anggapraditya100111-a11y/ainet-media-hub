@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.8 — 2026-12-20
+
+- New: polish UI berdasarkan Unslop (Damir Sokolovsky, CC BY 4.0), dengan ruang kerja studio media yang lebih tenang dan konsisten.
+- Sidebar solid, header ringkas, grid dan tabel yang lebih rapi, tombol dengan hierarki jelas, kontras dark mode, dan dock mobile sesuai jumlah menu yang tersedia.
+- Seluruh 58 ikon Soft 3D Gradient (116 aset terang/gelap), warna brand AINET/IMAS, warna kalender, aksi, role, API dan database dipertahankan.
+- CSS terpisah khusus New; Classic dan alur bisnis tidak berubah.
+
 ## 0.20.7 — 2026-12-19
 
 - New: memperbaiki path URL ikon SVG yang sebelumnya salah ketika variabel CSS dipakai dari stylesheet berbeda. Mode terang dan gelap menggunakan URL absolut dari root aplikasi.
