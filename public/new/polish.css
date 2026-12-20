@@ -1,0 +1,284 @@
+/*
+ * Media Hub New — studio workspace polish, v0.20.8
+ * Inspired by Unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
+ * https://github.com/heydamir/unslop
+ * New only. Keep Classic, original Soft 3D icons and all workflow handlers.
+ */
+
+/* 1. Spacing: a 4px rhythm with compact desktop navigation and large touch targets. */
+.mh-new .page { max-width: 1320px; padding: 28px 32px; }
+.mh-new .app-shell { grid-template-columns: 248px minmax(0, 1fr); }
+.mh-new .sidebar { width: 248px; }
+.mh-new .sidebar-head { padding: 24px 20px 12px; gap: 8px; }
+.mh-new .sidebar-brands { margin: 0 20px 24px; }
+.mh-new .navigation { padding: 0 12px 16px; }
+.mh-new .nav-group { margin: 0 0 16px; }
+.mh-new .nav-btn { min-height: 44px; padding: 8px 12px; gap: 12px; margin-bottom: 4px; border-radius: 8px; }
+.mh-new .sidebar-foot { padding: 16px 20px; }
+.mh-new .user-mini { gap: 12px; }
+.mh-new .version-label { margin-top: 12px; }
+.mh-new .topbar { min-height: 64px; gap: 16px; padding: 8px 32px; }
+.mh-new .topbar-start, .mh-new .topbar-actions { gap: 8px; }
+.mh-new .topbar-start, .mh-new .topbar-start > div:last-child { min-width: 0; }
+.mh-new .topbar-start > div:last-child { overflow: hidden; }
+.mh-new .topbar h1 { overflow-wrap: anywhere; }
+.mh-new .topbar-actions { flex-shrink: 0; }
+.mh-new .new-heading, .mh-new .page-head { gap: 16px; margin-bottom: 20px; }
+.mh-new .new-heading p { margin: 4px 0 0; }
+.mh-new .new-hint { margin: 0 0 12px; }
+.mh-new .new-cards, .mh-new .new-choice-list { gap: 12px; }
+.mh-new .new-content-card, .mh-new .new-choice { padding: 16px 36px 16px 16px; gap: 8px; }
+.mh-new .new-content-card { min-height: 132px; }
+.mh-new .new-card-meta { gap: 8px; }
+.mh-new .new-filter, .mh-new .toolbar { gap: 12px; padding: 16px; margin-bottom: 16px; }
+.mh-new .new-filter-grid { gap: 8px; }
+.mh-new .new-status-tabs { gap: 4px; padding: 4px 0 8px; }
+.mh-new #work-tabs, .mh-new #content-tabs { margin-bottom: 16px; }
+.mh-new .new-status-tab { min-height: 44px; padding: 8px 12px; gap: 8px; }
+.mh-new .new-tab-count { padding: 2px 4px; min-width: 20px; }
+.mh-new .card-head { padding: 16px 20px; gap: 12px; }
+.mh-new .card-body, .mh-new .detail-section, .mh-new .form-section { padding: 20px; }
+.mh-new .form-grid { gap: 16px; }
+.mh-new .field { gap: 8px; min-width: 0; }
+.mh-new .actions, .mh-new .page-actions, .mh-new .check-row { gap: 8px; }
+.mh-new .new-shared-schedule, .mh-new .new-footage-queue { padding: 16px; }
+.mh-new .new-footage-file { padding: 8px 12px; gap: 8px; }
+.mh-new .new-pager { gap: 8px; }
+.mh-new .modal-head { padding: 16px 20px; gap: 16px; }
+
+/* 2. Color: cool neutral work surfaces; brand and semantic colors belong to content. */
+body.mh-new {
+  --canvas: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #243041;
+  --muted: #596777;
+  --line: #dce2e8;
+  --blue-soft: #eaf1fa;
+  --orange-soft: #fff0e3;
+  --shadow: 0 6px 22px rgb(17 31 48 / 9%);
+  --radius: 12px;
+  --mh-sidebar: #192633;
+  --mh-sidebar-ink: #f1f5f9;
+  --mh-sidebar-muted: #b9c5d1;
+  --mh-sidebar-active: #34485c;
+  --mh-hover: #eef2f6;
+  --mh-accent-ink: #2858a5;
+  --mh-selection: #e8effa;
+  --mh-action: color-mix(in srgb, var(--primary) 72%, #10213d);
+  --mh-secondary-action: color-mix(in srgb, var(--secondary) 50%, #713b16);
+  --mh-focus: #2563eb;
+  --mh-control-line: #b7c1cc;
+}
+body.mh-new.dark {
+  --canvas: #161c24;
+  --surface: #202832;
+  --ink: #e8edf3;
+  --muted: #aebbc9;
+  --line: #384451;
+  --blue-soft: #293a50;
+  --orange-soft: #423326;
+  --success-soft: #233b31;
+  --warning-soft: #453924;
+  --danger-soft: #432e35;
+  --shadow: 0 6px 22px rgb(0 0 0 / 20%);
+  --mh-sidebar: #141b24;
+  --mh-sidebar-active: #2b3c51;
+  --mh-hover: #293440;
+  --mh-accent-ink: #b0caff;
+  --mh-selection: #30425b;
+  --mh-focus: #9fbdff;
+  --mh-control-line: #627284;
+}
+.mh-new .sidebar { background: var(--mh-sidebar); border: 0; color: var(--mh-sidebar-ink); }
+.mh-new .nav-btn { color: var(--mh-sidebar-muted); background: transparent; box-shadow: none; }
+.mh-new .nav-btn:hover { color: var(--mh-sidebar-ink); background: rgb(255 255 255 / 7%); }
+.mh-new .nav-btn.active { color: #fff; background: var(--mh-sidebar-active); box-shadow: inset 3px 0 0 #94b8f7; }
+.mh-new .sidebar-foot { border-color: rgb(255 255 255 / 10%); }
+.mh-new .user-mini span, .mh-new .version-label, .mh-new .nav-group-title { color: var(--mh-sidebar-muted); }
+body.mh-new .topbar { background: var(--surface); border-bottom: 1px solid var(--line); backdrop-filter: none; box-shadow: none; }
+.mh-new .mobile-app-mark, .mh-new .brand-mark { background: var(--mh-action); box-shadow: none; }
+.mh-new .brand-mark:has(img) { background: transparent; }
+.mh-new .avatar { background: var(--mh-sidebar-active); }
+.mh-new .sidebar-brands .ainet { color: #c9dcff; background: rgb(37 99 235 / 16%); }
+.mh-new .sidebar-brands .imas { color: #ffd6b8; background: rgb(249 115 22 / 12%); }
+.mh-new .card, .mh-new .pipeline-card, .mh-new .new-content-card, .mh-new .new-choice { box-shadow: none; border-color: var(--line); background: var(--surface); }
+.mh-new.dark .new-content-card, .mh-new.dark .new-choice { background: var(--surface); border-color: var(--line); }
+.mh-new .new-content-card:hover, .mh-new .new-choice:hover, .mh-new .new-mobile-row:hover { background: var(--mh-hover); }
+.mh-new .new-status-tab, .mh-new .new-tab { border-color: transparent; background: transparent; color: var(--muted); }
+.mh-new .new-status-tab:hover, .mh-new .new-tab:hover { background: var(--mh-hover); color: var(--ink); }
+.mh-new .new-status-tab[aria-pressed=true], .mh-new .new-tab[aria-selected=true] { background: var(--mh-selection); color: var(--mh-accent-ink); border-color: var(--line); }
+.mh-new .new-tab-count, .mh-new .new-status-tab[aria-pressed=true] .new-tab-count { background: transparent; color: inherit; }
+.mh-new .btn-primary { background: var(--mh-action); color: #fff; box-shadow: none; }
+.mh-new .btn-secondary { background: var(--mh-secondary-action); color: #fff; }
+.mh-new .btn-success { background: #146b4a; color: #fff; }
+.mh-new .btn-danger { background: #ad3443; color: #fff; }
+.mh-new .btn-soft { background: var(--mh-selection); color: var(--mh-accent-ink); }
+.mh-new .btn-ghost:hover, .mh-new .icon-btn:hover { background: var(--mh-hover); }
+.mh-new .btn-primary:hover, .mh-new .btn-secondary:hover, .mh-new .btn-success:hover, .mh-new .btn-danger:hover { filter: brightness(1.08); }
+.mh-new .btn:disabled, .mh-new .btn.disabled { filter: none; }
+.mh-new .field > span, .mh-new .field > label { color: var(--ink); }
+.mh-new input, .mh-new select, .mh-new textarea { border-color: var(--mh-control-line); }
+.mh-new input:focus, .mh-new select:focus, .mh-new textarea:focus { border-color: var(--mh-focus); box-shadow: none; outline: 2px solid var(--mh-focus); outline-offset: 1px; }
+.mh-new .field input[type=checkbox], .mh-new .field input[type=radio] { outline-offset: 2px; }
+.mh-new .new-footage-add { color: var(--mh-accent-ink); border-color: var(--mh-control-line); }
+.mh-new .detail-hero { color: var(--ink); background: var(--surface); }
+.mh-new .detail-hero p { color: var(--muted); }
+.mh-new .detail-hero::after, .mh-new .metric::after, .mh-new .login-visual::after { content: none; }
+.mh-new .asset-preview { color: var(--mh-accent-ink); background: var(--canvas); }
+.mh-new .metric-icon, .mh-new .empty-icon, .mh-new .file-icon, .mh-new .new-footage-file-icon { color: var(--mh-accent-ink); background: var(--blue-soft); }
+.mh-new .bar-fill, .mh-new .upload-progress span { background: var(--mh-action); }
+.mh-new .logout-choice { box-shadow: none; }
+.mh-new .logout-choice-primary { background: var(--mh-selection); border-color: var(--line); }
+.mh-new .modal-card { background: var(--canvas); border-color: var(--line); box-shadow: var(--shadow); }
+.mh-new .form-actions, .mh-new.dark .form-actions { background: var(--surface); backdrop-filter: none; }
+.mh-new .modal-backdrop { backdrop-filter: none; }
+.mh-new .login-visual { background: var(--mh-sidebar); }
+.mh-new .login-orbit { display: none; }
+/* Existing brand chips keep their AINET/IMAS colors; calendar event colors keep admin settings. */
+.mh-new.dark .status, .mh-new.dark .priority, .mh-new.dark .new-state { color: #d5dfeb; background: #354352; }
+.mh-new.dark .status.requested, .mh-new.dark .status.briefed, .mh-new.dark .status.assigned,
+.mh-new.dark .status.published, .mh-new.dark .new-state[data-state="Terjadwal"] { color: #b7d3ff; background: #2d435e; }
+.mh-new.dark .status.in-production, .mh-new.dark .status.draft-submitted { color: #dfc7f4; background: #463956; }
+.mh-new.dark .status.in-review, .mh-new.dark .status.approval-pending, .mh-new.dark .status.pending,
+.mh-new.dark .new-state[data-state="Review"] { color: #f6d29b; background: #493b27; }
+.mh-new.dark .status.revision-required, .mh-new.dark .status.cancelled, .mh-new.dark .status.rejected,
+.mh-new.dark .status.expired, .mh-new.dark .priority.high, .mh-new.dark .priority.urgent,
+.mh-new.dark .new-state[data-state="Revisi"] { color: #ffc3c6; background: #4e3038; }
+.mh-new.dark .status.approved, .mh-new.dark .status.scheduled, .mh-new.dark .status.active,
+.mh-new.dark .status.accepted, .mh-new.dark .new-state[data-state="Final"], .mh-new.dark .new-state[data-state="Tayang"] { color: #a7e7c5; background: #294334; }
+.mh-new.dark .notice { color: #c4dbff; background: #283b54; }
+.mh-new.dark .notice.warn { color: #f6d29b; background: var(--warning-soft); }
+.mh-new.dark .notice.danger { color: #ffc3c6; background: var(--danger-soft); }
+.mh-new.dark .notice.success, .mh-new.dark .vendor-edit-badge { color: #a7e7c5; background: var(--success-soft); }
+.mh-new .tag, .mh-new .calendar-date, .mh-new .calendar-more, .mh-new .content-calendar-date small { color: var(--mh-accent-ink); }
+.mh-new .content-calendar-day.today .content-calendar-date > span { background: var(--mh-action); }
+
+/* 3. Icons: preserve the original 58 families while harmonizing sizes by role. */
+.mh-new .nav-icon { width: 24px; height: 24px; flex-basis: 24px; }
+.mh-new .nav-icon .mh3d-icon, .mh-new .mobile-nav-btn .mh3d-icon { --mh-icon-size: 24px; }
+.mh-new .icon-btn > .mh3d-icon, .mh-new .btn > .mh3d-icon { --mh-icon-size: 20px; }
+.mh-new .btn > .mh3d-icon { margin-inline-end: 4px; }
+.mh-new .btn-small > .mh3d-icon, .mh-new .new-status-tab > .mh3d-icon, .mh-new .new-tab > .mh3d-icon,
+.mh-new .status > .mh3d-icon, .mh-new .new-state > .mh3d-icon { --mh-icon-size: 16px; }
+.mh-new .btn.mh-icon-only > .mh3d-icon, .mh-new .new-status-tab > .mh3d-icon { margin-inline-end: 0; }
+.mh-new .status:has(> .mh3d-icon)::before { content: none; }
+.mh-new .new-choice.has-mh-choice-icon { padding-inline-start: 60px; }
+.mh-new .new-choice > .mh-choice-icon { --mh-icon-size: 28px; inset-inline-start: 16px; }
+.mh-new .new-review-icon .mh3d-icon, .mh-new .file-icon .mh3d-icon, .mh-new .new-footage-file-icon .mh3d-icon,
+.mh-new .metric-icon .mh3d-icon, .mh-new .logout-choice-icon .mh3d-icon { --mh-icon-size: 28px; }
+.mh-new .empty-icon .mh3d-icon { --mh-icon-size: 40px; }
+.mh-new .new-card-arrow .mh3d-icon, .mh-new .new-choice > span:last-child .mh3d-icon { --mh-icon-size: 16px; }
+/* Active tabs now have quiet light surfaces; use the proper light asset on them. */
+.mh-new:not(.dark) .new-status-tab[aria-pressed=true] > .mh3d-icon,
+.mh-new:not(.dark) .new-tab[aria-selected=true] > .mh3d-icon { background-image: var(--mh-icon-light, none); }
+
+/* 4. Copy: labels stay concise; primary user context is in the sidebar/account. */
+.mh-new .topbar .eyebrow { display: none; }
+
+/* 5. Type: practical hierarchy and legible metadata, no exaggerated tracking. */
+.mh-new .topbar h1 { font-size: 18px; font-weight: 650; line-height: 1.4; letter-spacing: 0; }
+.mh-new .new-heading h2, .mh-new .page-head h2 { font-size: clamp(24px, 3vw, 30px); line-height: 1.25; font-weight: 650; letter-spacing: -.02em; }
+.mh-new .card-head h3, .mh-new .detail-section h3 { font-weight: 650; }
+.mh-new .new-content-card strong, .mh-new .new-choice strong, .mh-new .cell-title { font-weight: 600; }
+.mh-new .new-content-card small, .mh-new .new-choice small { color: var(--muted); opacity: 1; font-size: 12px; }
+.mh-new .eyebrow, .mh-new .nav-group-title, .mh-new th, .mh-new .detail-list dt, .mh-new .content-calendar-weekdays span {
+  letter-spacing: 0; text-transform: none; font-size: 12px; font-weight: 600;
+}
+.mh-new .brand-lockup strong, .mh-new .brand-lockup span, .mh-new .brand-pair span { letter-spacing: .02em; }
+.mh-new .brand-lockup span { color: var(--mh-sidebar-muted); }
+.mh-new .mobile-login-brand span { color: var(--muted); }
+.mh-new .nav-btn, .mh-new .btn, .mh-new .field > span, .mh-new .field > label, .mh-new .new-status-tab[aria-pressed=true] { font-weight: 600; }
+.mh-new .status, .mh-new .priority, .mh-new .tag, .mh-new .new-state, .mh-new .brand-chip { font-weight: 650; font-size: 11px; letter-spacing: 0; }
+.mh-new .new-tab-count, .mh-new .new-pager, .mh-new .content-calendar-date, .mh-new .metric strong { font-variant-numeric: tabular-nums; }
+.mh-new .detail-hero h3 { font-size: 24px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
+.mh-new .new-row-main small, .mh-new .new-row-side small { font-size: 12px; }
+.mh-new .asset-card p, .mh-new .file-card small { font-size: 12px; }
+
+/* 6. Layout: maintain existing content, tables, actions and safe-area behavior. */
+.mh-new .new-heading > div, .mh-new .page-head > div { min-width: 0; }
+.mh-new .new-heading h2 { overflow-wrap: anywhere; }
+.mh-new .new-filter { grid-template-columns: minmax(0, 1.5fr) minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; }
+.mh-new .new-classic-table .table-wrap { overflow-x: auto; }
+.mh-new .asset-grid { gap: 16px; }
+.mh-new .detail-hero { padding: 20px; }
+.mh-new .new-choice { min-height: 64px; }
+@media (min-width: 861px) and (max-width: 1180px) {
+  .mh-new .page { padding: 24px; }
+  .mh-new .topbar { padding-inline: 24px; }
+  .mh-new .new-filter { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+}
+@media (max-width: 860px) {
+  .mh-new .page { padding: 16px 16px calc(88px + env(safe-area-inset-bottom)); min-width: 0; }
+  .mh-new .topbar { padding: calc(8px + env(safe-area-inset-top)) 12px 8px; min-height: calc(64px + env(safe-area-inset-top)); gap: 8px; }
+  .mh-new .topbar h1 { font-size: 17px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: none; }
+  .mh-new .mobile-app-mark { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 8px; }
+  .mh-new .topbar .icon-btn { width: 44px; height: 44px; }
+  .mh-new .new-heading, .mh-new .page-head { margin-bottom: 16px; }
+  .mh-new .new-filter { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .mh-new .new-status-tabs { padding: 4px 0 8px; gap: 4px; }
+  .mh-new .new-status-tab { padding-inline: 12px; min-height: 44px; }
+  .mh-new .mobile-navigation {
+    left: 0; right: 0; bottom: 0; border-width: 1px 0 0; border-color: var(--line); border-radius: 0;
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    min-height: calc(64px + env(safe-area-inset-bottom)); padding: 4px 4px env(safe-area-inset-bottom);
+    background: var(--surface); box-shadow: none; backdrop-filter: none;
+  }
+  .mh-new .mobile-nav-btn { min-height: 56px; padding: 4px 0; border-radius: 8px; gap: 4px; }
+  .mh-new .mobile-nav-btn small { font-size: 11px; font-weight: 600; }
+  .mh-new .mobile-nav-btn > span { min-width: 36px; min-height: 28px; border-radius: 8px; }
+  .mh-new .mobile-nav-btn.active { color: var(--mh-accent-ink); }
+  .mh-new .mobile-nav-btn.active > span { background: var(--mh-selection); }
+  .mh-new .new-mobile-item { padding: 0 12px; }
+  .mh-new .new-mobile-row { padding: 12px 0; min-height: 76px; gap: 8px; }
+  .mh-new .card-body, .mh-new .detail-section, .mh-new .form-section { padding: 16px; }
+  .mh-new .card-head, .mh-new .modal-head { padding: 12px 16px; }
+  .mh-new .modal-head { padding-top: max(12px, env(safe-area-inset-top)); }
+  .mh-new .modal-head .icon-btn { flex-shrink: 0; }
+  .mh-new .modal-card { border-radius: 0; box-shadow: none; }
+  .mh-new .modal-body { padding-inline: 16px; }
+  .mh-new .new-footage-file { padding: 8px; }
+  .mh-new .form-actions { background: var(--surface); }
+  .mh-new .login-view { background: var(--canvas); }
+  .mh-new .login-card { border-radius: 12px; box-shadow: none; }
+}
+@media (max-width: 620px) {
+  .mh-new #logout-button { display: grid; place-items: center; color: var(--ink); font-size: 0; }
+  .mh-new #logout-button::before { content: none; }
+  .mh-new #logout-button > .mh3d-icon { --mh-icon-size: 20px; margin: 0; }
+  .mh-new .content-calendar-toolbar { padding: 12px; gap: 8px; flex-wrap: wrap; }
+  .mh-new .content-calendar-toolbar .actions { gap: 4px; }
+  .mh-new .content-calendar-weekdays span { font-size: 10px; }
+  .mh-new .asset-grid { grid-template-columns: minmax(0,1fr); }
+}
+
+/* 7. Details: short-radius controls; strong keyboard feedback. */
+.mh-new .btn, .mh-new .icon-btn, .mh-new input, .mh-new select, .mh-new textarea,
+.mh-new .new-status-tab, .mh-new .new-tab, .mh-new .check { border-radius: 8px; }
+.mh-new .card, .mh-new .new-content-card, .mh-new .new-choice, .mh-new .new-filter, .mh-new .file-card,
+.mh-new .new-footage-queue, .mh-new .form-section, .mh-new .platform-plan, .mh-new .detail-hero { border-radius: 12px; }
+.mh-new .status, .mh-new .priority, .mh-new .tag, .mh-new .new-state { border-radius: 6px; padding: 4px 8px; }
+.mh-new .brand-chip, .mh-new .brand-pair span { border-radius: 6px; }
+.mh-new .new-tab-count { border-radius: 4px; }
+.mh-new .new-review-choice:has(input:checked) { box-shadow: none; }
+.mh-new button:focus-visible, .mh-new a:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
+.mh-new .sidebar button:focus-visible { outline-color: #b0caff; }
+.mh-new .asset-thumbnail-action:focus-visible { outline-offset: -4px; }
+
+/* 8. Visuals: real thumbnails and configured calendar status colors remain the focus.
+   No extra background illustrations, glows or placeholder media. */
+
+/* 9. Motion: short purposeful state feedback, no hover jumps. */
+.mh-new .btn, .mh-new .icon-btn, .mh-new .nav-btn, .mh-new .new-content-card, .mh-new .new-choice,
+.mh-new .new-status-tab, .mh-new .new-tab, .mh-new .logout-choice {
+  transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+.mh-new .btn:hover, .mh-new .logout-choice:hover { transform: none; }
+.mh-new .loading { background: rgb(244 246 250 / 24%); }
+.mh-new.dark .loading { background: rgb(10 15 22 / 28%); }
+.mh-new .loading span, .mh-new .loading span:nth-child(2), .mh-new .loading span:nth-child(3) { background: var(--mh-accent-ink); }
+@media (prefers-reduced-motion: reduce) {
+  .mh-new .btn, .mh-new .icon-btn, .mh-new .nav-btn, .mh-new .new-content-card, .mh-new .new-choice,
+  .mh-new .new-status-tab, .mh-new .new-tab, .mh-new .sidebar, .mh-new .asset-thumbnail img,
+  .mh-new .asset-thumbnail-fallback, .mh-new .upload-progress span, .mh-new .logout-choice { transition: none; }
+  .mh-new .loading span, .mh-new .toast { animation: none; }
+}

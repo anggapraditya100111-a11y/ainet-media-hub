@@ -121,7 +121,7 @@
     const data=await api('/api/new/work?'+new URLSearchParams({tab:workTab,offset:String(workOffset),limit:String(limit)}));
     if(state.currentPage!=='work'||serial!==requestSerial)return;
     workTab=data.tab; workOffset=data.offset;
-    page.innerHTML='<div class="new-heading"><div><h2>Pekerjaan Saya</h2><p>Halo, '+escapeHtml(firstName(state.user.name))+' · '+escapeHtml(state.roleLabels[state.user.role]||state.user.role)+'</p></div>'+createButton()+'</div>'+
+    page.innerHTML='<div class="new-heading"><div><h2>Pekerjaan Saya</h2></div>'+createButton()+'</div>'+
       '<div id="work-tabs">'+tabMarkup(data.tabs,workTab,'work')+'</div><div id="work-results">'+cards(data.items)+pager(data,'work')+'</div><button class="btn btn-ghost" data-all-content>Lihat semua konten →</button>';
     bindCreate();bindCards();keepTabVisible(document.getElementById('work-tabs'));
     page.querySelectorAll('[data-work-tab]').forEach(b=>b.addEventListener('click',()=>{workTab=b.dataset.workTab;workOffset=0;refreshList('work');}));
@@ -147,7 +147,7 @@
     if(state.currentPage!=='contents'||serial!==requestSerial)return;
     contentOffset=data.offset;
     const tabs=[{key:'',label:'Semua'},...groups.map(([label,statuses])=>({key:statuses.join(','),label}))];
-    page.innerHTML='<div class="new-heading"><div><h2>Konten</h2><p>Seluruh konten sesuai hak akses.</p></div>'+createButton()+'</div>'+
+    page.innerHTML='<div class="new-heading"><div><h2>Daftar Konten</h2></div>'+createButton()+'</div>'+
       '<div id="content-tabs">'+tabMarkup(tabs,filters.status,'content')+'</div>'+
       '<form id="new-filter" class="new-filter new-table-filter"><label class="field"><span>Cari konten</span><input name="q" value="'+attr(filters.q)+'" placeholder="Judul, nomor atau brand"></label><div class="new-filter-grid"><label class="field"><span>Brand</span><select name="brandId"><option value="">Semua brand</option>'+brandOptions(filters.brandId)+'</select></label><label class="field"><span>Channel</span><select name="channelId"><option value="">Semua channel</option>'+optionsHtml(state.channels.map(c=>[c.id,c.name]),filters.channelId)+'</select></label></div><label class="field"><span>Urutkan</span><select name="sort">'+optionsHtml([['','Terbaru'],['brandAsc','Brand A–Z'],['brandDesc','Brand Z–A']],filters.sort)+'</select></label><button class="btn btn-primary">Cari / Terapkan</button></form>'+
       '<div id="content-list-results"><p class="new-hint">'+number(data.total)+' konten</p>'+contentResults(data)+'</div>';
@@ -271,7 +271,7 @@
   };
   function renderMedia(){
     const choices=[['library','Media Library','Foto, video dan aset final'],['raw-footage','Raw Footage','Bahan produksi mentah']].filter(([id])=>allowed(id));
-    page.innerHTML='<div class="new-heading"><h2>Media</h2></div><div class="new-choice-list">'+choices.map(([id,t,d])=>'<button class="new-choice" data-section="'+id+'"><strong>'+t+'</strong><small>'+d+'</small><span>›</span></button>').join('')+'</div>';
+    page.innerHTML='<div class="new-heading"><h2>Penyimpanan media</h2></div><div class="new-choice-list">'+choices.map(([id,t,d])=>'<button class="new-choice" data-section="'+id+'"><strong>'+t+'</strong><small>'+d+'</small><span>›</span></button>').join('')+'</div>';
     page.querySelectorAll('[data-section]').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.section)));
   }
   async function renderAccount(){
