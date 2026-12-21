@@ -264,12 +264,12 @@ test('login OIDC membuat akun, role, sesi, dan logout AXINDO ID', { timeout: 30_
   assert.match(await polishAsset.text(), /--mh-sidebar:/);
 
   const loginMarkup = await fetch(appUrl + '/').then(response => response.text());
-  assert.match(loginMarkup, /login-cinematic\.css\?v=9/);
+  assert.match(loginMarkup, /login-cinematic\.css\?v=10/);
   assert.doesNotMatch(loginMarkup, /new\/liquid-glass\.css/);
   for (const [path, marker] of [
     ['/new/liquid-glass.css?v=9', '--mh-glass:'],
     ['/edge-light.css?v=1', 'mh-edge-orbit'],
-    ['/login-cinematic.css?v=9', '#login-view .login-card']
+    ['/login-cinematic.css?v=10', 'mh-login-studio-float']
   ]) {
     const response = await fetch(appUrl + path);
     assert.equal(response.status, 200);

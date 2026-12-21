@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/styles.css?v=0.20.0">
   <link rel="stylesheet" href="/interface-choice.css?v=1">
   <link rel="stylesheet" href="/edge-light.css?v=1">
-  <link rel="stylesheet" href="/login-cinematic.css?v=9">
+  <link rel="stylesheet" href="/login-cinematic.css?v=10">
 </head>
 <body>
   <div class="brand-ribbon" aria-hidden="true"><span></span><span></span></div>
@@ -25,10 +25,13 @@
         <div class="brand-mark" data-login-brand-mark>AM</div>
         <div><strong>AXINDO</strong><span>MEDIA HUB</span></div>
       </div>
-      <picture class="login-art">
-        <source media="(max-width: 860px)" srcset="/branding/media-studio-mobile.webp">
-        <img src="/branding/media-studio-desktop.webp" width="1280" height="960" alt="" fetchpriority="high" decoding="async">
-      </picture>
+      <div class="login-art" aria-hidden="true">
+        <picture class="login-art-picture">
+          <source media="(max-width: 860px)" srcset="/branding/media-studio-mobile.webp">
+          <img src="/branding/media-studio-desktop.webp" width="1280" height="960" alt="" fetchpriority="high" decoding="async">
+        </picture>
+        <span class="login-art-glow"></span>
+      </div>
       <div class="login-copy">
         <h1>Ruang Kreatif AXINDO</h1>
         <p>Kelola konten AINET dan IMAS dalam satu ruang kerja.</p>
