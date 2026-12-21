@@ -52,3 +52,18 @@ test('the New theme uses dark by default but preserves the saved selection', () 
     assert.equal(dark, expected);
   }
 });
+
+test('login artwork has feathered edges, native ratio and motion on both viewport sizes', () => {
+  assert.match(root, /href="\/login-cinematic\.css\?v=10"/);
+  assert.match(root, /class="login-art" aria-hidden="true"/);
+  assert.match(root, /class="login-art-picture"/);
+  assert.match(login, /mask-image: radial-gradient\(ellipse 50% 50%[^;]*transparent 100%\)/);
+  assert.match(login, /animation: mh-login-studio-float 6\.8s ease-in-out infinite/);
+  assert.match(login, /animation: mh-login-studio-glow 4\.8s ease-in-out infinite/);
+  assert.match(login, /animation: mh-login-brand-float 4\.5s ease-in-out infinite/);
+  assert.match(login, /animation: mh-login-brand-shine 5\.4s ease-in-out infinite/);
+  assert.match(login, /aspect-ratio: 4 \/ 3/);
+  assert.match(login, /--login-art-height: clamp\(166px, 27svh, 236px\)/);
+  assert.doesNotMatch(login, /object-fit: cover/);
+  assert.match(login, /prefers-reduced-motion: reduce[\s\S]*\.login-art-picture img,[\s\S]*\.brand-mark::after \{ animation: none; \}/);
+});

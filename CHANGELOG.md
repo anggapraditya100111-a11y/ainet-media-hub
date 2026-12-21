@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.10 — 2026-12-21
+
+- Login desktop: visual studio diperbesar, transisi tepi transparan menyatu ke latar; tidak lagi seperti kotak gambar terpisah.
+- Login desktop/mobile: artwork bergerak perlahan, pantulan cahaya biru/oranye, dan logo AXINDO melayang dengan sapuan kilau. Tidak menambah aset atau dependency.
+- Mobile memakai proporsi asli artwork dan tinggi hero adaptif agar emblem lebih utuh. Reduced motion tetap dihormati; alur login, area kerja New dan Classic tidak berubah.
+
 ## 0.20.9 — 2026-12-21
 
 - Login bersama: studio media sinematik responsif, aset WebP lokal desktop/mobile, logo perusahaan dari pengaturan, dan cahaya biru/oranye bergerak pada tepi panel. AXINDO ID, Classic/New dan Login Personal tetap memakai handler sebelumnya.
