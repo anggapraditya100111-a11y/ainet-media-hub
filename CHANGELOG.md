@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.9 — 2026-12-21
+
+- Login bersama: studio media sinematik responsif, aset WebP lokal desktop/mobile, logo perusahaan dari pengaturan, dan cahaya biru/oranye bergerak pada tepi panel. AXINDO ID, Classic/New dan Login Personal tetap memakai handler sebelumnya.
+- New: Optimized Liquid Glass light/dark, kartu kerja dengan ikon Soft 3D sesuai format, sidebar kaca, dan floating dock mobile dengan garis cahaya keliling serta aksesibilitas reduced-motion.
+- Tidak ada WebGL, Three.js, video latar atau dependency runtime baru. Data, peran, workflow, pengaturan warna kalender, upload, dan tampilan operasional Classic dipertahankan.
+
 ## 0.20.8 — 2026-12-20
 
 - New: polish UI berdasarkan Unslop (Damir Sokolovsky, CC BY 4.0), dengan ruang kerja studio media yang lebih tenang dan konsisten.

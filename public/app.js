@@ -207,7 +207,7 @@ function configureLogin(auth = {}) {
   $('#local-login-toggle').hidden = !localEnabled;
   $('#local-login-note').hidden = !oidcEnabled;
   $('#login-description').textContent = oidcEnabled
-    ? 'Pengguna internal masuk melalui popup AXINDO Access. Super Admin dan Vendor dapat memakai Login Personal.'
+    ? 'AXINDO ID untuk pengguna internal. Login Personal untuk Super Admin dan Vendor.'
     : 'Gunakan username dan password akun yang diberikan.';
   $('#popup-login-status').textContent = oidcReady
     ? `Login aman melalui ${new URL(auth.accessPortalUrl || 'https://akses.axindo.my.id').hostname}.`
@@ -441,6 +441,17 @@ function applyConfig(config = {}) {
   document.documentElement.style.setProperty('--secondary', state.config.secondaryColor || '#f97316');
   if (state.config.logoUrl) {
     $('#brand-mark').innerHTML = `<img src="${escapeHtml(state.config.logoUrl)}" alt="Logo">`;
+  }
+  const loginBrand = document.querySelector('[data-login-brand-mark]');
+  if (loginBrand) {
+    loginBrand.textContent = 'AM';
+    if (state.config.logoUrl) {
+      const logo = document.createElement('img');
+      logo.src = state.config.logoUrl;
+      logo.alt = 'Logo AXINDO';
+      logo.addEventListener('error', () => { loginBrand.textContent = 'AM'; }, { once: true });
+      loginBrand.replaceChildren(logo);
+    }
   }
 }
 
