@@ -247,9 +247,11 @@ test('login OIDC membuat akun, role, sesi, dan logout AXINDO ID', { timeout: 30_
     const newPage = await fetch(`${appUrl}/new/`, { headers: { cookie: userCookie }, redirect: 'manual' });
     assert.equal(newPage.status, 200);
     const markup = await newPage.text();
-    assert.match(markup, /src="\/new\/new\.js\?v=8"/);
+    assert.match(markup, /src="\/new\/new\.js\?v=9"/);
     assert.match(markup, /href="\/new\/polish\.css\?v=8"/);
     assert.ok(markup.indexOf('/new/new.css') < markup.indexOf('/new/polish.css'));
+    assert.ok(markup.indexOf('/new/polish.css') < markup.indexOf('/new/liquid-glass.css?v=9'));
+    assert.match(markup, /id="mobile-navigation" class="mobile-navigation mh-edge-light"/);
     const workList = await fetch(`${appUrl}/api/contents?work=1`, { headers: { cookie: userCookie } });
     assert.equal(workList.status, 200);
     assert.ok(Array.isArray((await workList.json()).items));
@@ -260,6 +262,29 @@ test('login OIDC membuat akun, role, sesi, dan logout AXINDO ID', { timeout: 30_
   assert.equal(polishAsset.status, 200);
   assert.match(polishAsset.headers.get('content-type'), /text\/css/);
   assert.match(await polishAsset.text(), /--mh-sidebar:/);
+
+  const loginMarkup = await fetch(appUrl + '/').then(response => response.text());
+  assert.match(loginMarkup, /login-cinematic\.css\?v=9/);
+  assert.doesNotMatch(loginMarkup, /new\/liquid-glass\.css/);
+  for (const [path, marker] of [
+    ['/new/liquid-glass.css?v=9', '--mh-glass:'],
+    ['/edge-light.css?v=1', 'mh-edge-orbit'],
+    ['/login-cinematic.css?v=9', '#login-view .login-card']
+  ]) {
+    const response = await fetch(appUrl + path);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /text\/css/);
+    assert.ok((await response.text()).includes(marker));
+  }
+  for (const [variant, maxBytes] of [['desktop',100000],['mobile',60000]]) {
+    const response = await fetch(appUrl + '/branding/media-studio-' + variant + '.webp');
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /image\/webp/);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(bytes.length <= maxBytes);
+  }
 
   const popupChannel = `mh_${'a'.repeat(48)}`;
   const popupStart = await fetch(`${appUrl}/api/auth/oidc/start?mode=popup&channel=${popupChannel}`, { redirect: 'manual' });

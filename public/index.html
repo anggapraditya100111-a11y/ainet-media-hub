@@ -13,46 +13,43 @@
   <link rel="icon" href="/favicon.svg?v=0.16.0" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css?v=0.20.0">
   <link rel="stylesheet" href="/interface-choice.css?v=1">
+  <link rel="stylesheet" href="/edge-light.css?v=1">
+  <link rel="stylesheet" href="/login-cinematic.css?v=9">
 </head>
 <body>
   <div class="brand-ribbon" aria-hidden="true"><span></span><span></span></div>
 
   <section id="login-view" class="login-view">
     <div class="login-visual">
-      <div class="login-orbit orbit-one"></div>
-      <div class="login-orbit orbit-two"></div>
+      <div class="login-lockup brand-lockup">
+        <div class="brand-mark" data-login-brand-mark>AM</div>
+        <div><strong>AXINDO</strong><span>MEDIA HUB</span></div>
+      </div>
+      <picture class="login-art">
+        <source media="(max-width: 860px)" srcset="/branding/media-studio-mobile.webp">
+        <img src="/branding/media-studio-desktop.webp" width="1280" height="960" alt="" fetchpriority="high" decoding="async">
+      </picture>
       <div class="login-copy">
-        <div class="brand-lockup large">
-          <div class="brand-mark">AM</div>
-          <div><strong>AXINDO</strong><span>MEDIA HUB</span></div>
-        </div>
-        <p class="eyebrow">Satu ruang kerja bersama</p>
-        <h1>Semua konten final tersimpan dan terarah.</h1>
-        <p>Upload hasil jadi, review, persetujuan, jadwal, Media Library, dan bukti publikasi AINET serta IMAS.</p>
-        <div class="brand-pair"><span class="ainet">AINET</span><span class="imas">IMAS</span></div>
+        <h1>Ruang Kreatif AXINDO</h1>
+        <p>Kelola konten AINET dan IMAS dalam satu ruang kerja.</p>
       </div>
     </div>
     <div class="login-panel">
-      <form id="login-form" class="login-card">
-        <div class="mobile-login-brand brand-lockup">
-          <div class="brand-mark">AM</div>
-          <div><strong>AXINDO</strong><span>MEDIA HUB</span></div>
-        </div>
+      <form id="login-form" class="login-card mh-edge-light">
         <div>
-          <p class="eyebrow">Selamat datang</p>
           <h2>Masuk ke Media Hub</h2>
           <p id="login-description" class="muted">Gunakan AXINDO ID untuk masuk dengan aman.</p>
         </div>
         <div id="oidc-login" class="oidc-login" hidden>
-          <fieldset id="interface-choice" class="interface-choice"><legend>Pilih tampilan AXINDO ID</legend><div><button type="button" data-interface="classic" aria-pressed="true">Classic <small>Tampilan lama</small></button><button type="button" data-interface="new" aria-pressed="false">New <small>Tampilan baru</small></button></div></fieldset>
-          <button id="oidc-login-button" class="btn btn-primary btn-wide sso-button" type="button"><span>AX</span>Masuk melalui AXINDO Access</button>
+          <fieldset id="interface-choice" class="interface-choice"><legend>Pilih tampilan aplikasi</legend><div><button type="button" data-interface="classic" aria-pressed="true">Classic <small>Tampilan lama</small></button><button type="button" data-interface="new" aria-pressed="false">New <small>Tampilan baru</small></button></div></fieldset>
+          <button id="oidc-login-button" class="btn btn-primary btn-wide sso-button" type="button"><span>AX</span>Masuk dengan AXINDO ID</button>
           <p id="popup-login-status" class="sso-caption">Login dibuka melalui popup akses.axindo.my.id.</p>
           <button id="local-login-toggle" class="link-button" type="button">Login Personal (Classic)</button>
         </div>
         <div id="local-login-fields" class="local-login-fields">
           <label class="field">
             <span>Username</span>
-            <input id="login-username" name="username" autocomplete="username" required autofocus placeholder="contoh: admin">
+            <input id="login-username" name="username" autocomplete="username" required placeholder="contoh: admin">
           </label>
           <label class="field">
             <span>Password</span>
@@ -116,7 +113,7 @@
   <div id="toast-region" class="toast-region" aria-live="assertive"></div>
   <div id="loading" class="loading" hidden><span></span><span></span><span></span></div>
 
-  <script src="/app.js?v=0.20.0" defer></script>
+  <script src="/app.js?v=0.20.9" defer></script>
   <script src="/interface-choice.js?v=1" defer></script>
 </body>
 </html>

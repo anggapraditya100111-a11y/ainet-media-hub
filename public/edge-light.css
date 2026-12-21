@@ -1,0 +1,36 @@
+/* Lightweight moving perimeter — shared login and New mobile navigation only.
+   The already-present border is the fallback; no canvas, JS loop or WebGL. */
+@property --mh-edge-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes mh-edge-orbit { to { --mh-edge-angle: 360deg; } }
+.mh-edge-light { isolation: isolate; }
+@supports (background: conic-gradient(red, blue)) and ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+  .mh-edge-light::after {
+    content: "";
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    --mh-edge-angle: 0deg;
+    background: conic-gradient(from var(--mh-edge-angle),
+      transparent 0deg, transparent 20deg, #176dff00 36deg,
+      #0877fa77 55deg, #1c9cff 76deg, #c6f4ff 90deg,
+      #3eaeff 94deg, #227eff44 108deg, transparent 120deg,
+      transparent 200deg, #ff701000 216deg, #f7852477 235deg,
+      #ff9b35 256deg, #fff1c8 270deg, #ffb65c 274deg,
+      #ff801744 288deg, transparent 300deg, transparent 360deg);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    animation: mh-edge-orbit 6s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mh-edge-light::after { animation: none; }
+}

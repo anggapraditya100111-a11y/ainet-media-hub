@@ -3,6 +3,12 @@
   const classicOpenPage = openPage, classicShowLogin = showLogin,
         classicShowApp = showApp, classicDetail = showContentDetail, classicModal = openModal;
   const iconHtml = window.MediaHubIcons?.html || (()=>'');
+  // First-time New users see the proposed dark theme. Preserve saved light/dark choice.
+  applySavedTheme = function(){
+    let saved = null;
+    try { saved = localStorage.getItem('media-hub-theme'); } catch {}
+    document.body.classList.toggle('dark', saved !== 'light');
+  };
   const main = [
     ['work','Pekerjaan','work'],['contents','Konten','contents'],['calendar','Kalender','calendar'],['media','Media','media'],['account','Akun','account']
   ];
@@ -96,9 +102,29 @@
       chip.textContent=brand.label;
     }
   }
+  function workCardIcon(type){
+    switch(type){
+      case 'REELS': case 'LONG_VIDEO': return 'video';
+      case 'SOCIAL_POST': case 'CAROUSEL': case 'BANNER': return 'image';
+      case 'ARTICLE': return 'file';
+      case 'WHATSAPP': return 'discussion';
+      case 'STORY': return 'media';
+      default: return 'contents';
+    }
+  }
   function card(item){
     const title=escapeHtml(item.title), group=groupFor(item.status);
-    return '<button type="button" class="new-content-card" data-content-id="'+attr(item.id)+'"><span class="new-card-meta">'+newBrandChip(item)+'<span class="new-state" data-state="'+attr(group)+'">'+escapeHtml(group)+'</span></span><strong>'+title+'</strong><small>'+escapeHtml(item.content_no)+' · '+escapeHtml(item.statusLabel||item.status)+'</small><small>'+escapeHtml(item.production_assistant_name||item.vendor_name||item.coordinator_name||'')+'</small><small>'+escapeHtml((item.channels||[]).join(', '))+(item.due_date?' · Deadline '+escapeHtml(dateOnly(item.due_date)):'')+'</small><span class="new-card-arrow" aria-hidden="true">›</span></button>';
+    const brand=brandDisplay(item,state.brands||[]);
+    const preciseStatus=String(item.statusLabel||item.status||'');
+    const assignee=item.production_assistant_name||item.vendor_name||item.coordinator_name||'';
+    const channels=(item.channels||[]).join(', ');
+    return '<button type="button" class="new-content-card" data-content-id="'+attr(item.id)+'" data-brand-tone="'+brand.tone+'">'+
+      '<span class="new-card-meta">'+newBrandChip(item)+'<span class="new-card-number">'+escapeHtml(item.content_no)+'</span><span class="new-state" data-state="'+attr(group)+'">'+escapeHtml(group)+'</span></span>'+
+      '<span class="new-card-body"><span class="new-card-art">'+iconHtml(workCardIcon(item.content_type))+'</span><span class="new-card-copy"><strong>'+title+'</strong>'+
+      (channels?'<small>'+escapeHtml(channels)+'</small>':'')+
+      (preciseStatus&&preciseStatus!==group?'<small>'+escapeHtml(preciseStatus)+'</small>':'')+
+      (assignee?'<small>'+escapeHtml(assignee)+'</small>':'')+
+      '</span></span><span class="new-card-foot"><span class="new-card-deadline">'+(item.due_date?iconHtml('calendar')+escapeHtml('Tenggat: '+dateOnly(item.due_date)):'Tanpa tenggat')+'</span><span class="new-card-arrow" aria-hidden="true">›</span></span></button>';
   }
   function cards(items){return items.length?'<div class="new-cards">'+items.map(card).join('')+'</div>':emptyState('Tidak ada konten','Belum ada pekerjaan yang sesuai.');}
   function bindCards(root=page){bindContentOpeners(root);}

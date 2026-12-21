@@ -13,7 +13,7 @@ const css = fs.readFileSync(path.join(root, 'public', 'styles.css'), 'utf8');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public', 'manifest.webmanifest'), 'utf8'));
 
 test('login utama memakai popup AXINDO Access dengan handoff yang diverifikasi', () => {
-  assert.match(html, /Masuk melalui AXINDO Access/);
+  assert.match(html, /Masuk dengan AXINDO ID/);
   assert.match(app, /window\.open\(/);
   assert.match(app, /\/handoff\?handoff=media-hub/);
   assert.match(app, /axindo-access-handoff/);
