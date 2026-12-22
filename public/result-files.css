@@ -1,0 +1,17 @@
+/* Shared upload queue: Classic/New, the same interaction as Raw Footage. */
+.result-file-queue { margin-block: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-width: 0; }
+.result-file-label { font-weight: 700; color: var(--ink); }
+.result-file-queue .result-file-add { width: 100%; min-height: 46px; border: 1px dashed var(--line); color: var(--mh-accent-ink, var(--ink)); }
+.result-file-list { display: grid; gap: 8px; min-width: 0; }
+.result-file-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.result-file-row .file-icon { width: 34px; height: 34px; font-size: 18px; margin: 0; }
+.result-file-copy { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.result-file-copy strong { font-size: 13px; line-height: 1.35; }
+.result-file-copy small { color: var(--muted); }
+.result-file-row .btn { min-height: 44px; }
+@media (max-width: 860px) {
+  .result-file-queue { padding: 10px; }
+  .result-file-row { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 8px; }
+  .result-file-row .file-icon { width: 28px; height: 28px; }
+  .result-file-row .btn { padding-inline: 8px; }
+}

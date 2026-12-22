@@ -170,11 +170,15 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   assert.equal(result.payload.items.some(item => item.id === assignedId), false);
   const assistantResult = new FormData();
   assistantResult.set('file', new Blob(['test-image'], { type: 'image/png' }), 'assistant.png');
+  assistantResult.append('file', new Blob(['test-image-extra'], { type: 'image/jpeg' }), 'assistant-extra.jpg');
   assert.equal((await request(baseUrl, `/api/production-tasks/${assignedId}/result`, { method: 'POST', body: assistantResult }, coordinatorCookie)).response.status, 403);
   result = await request(baseUrl, `/api/production-tasks/${assignedId}/result`, { method: 'POST', body: assistantResult }, assistantCookie);
   assert.equal(result.response.status, 201, JSON.stringify(result.payload));
   assert.equal(result.payload.item.status, 'DRAFT_SUBMITTED');
   assert.ok(result.payload.approvalUrl);
+  const assistantReviewToken = new URL(result.payload.approvalUrl, baseUrl).searchParams.get('token');
+  const assistantReview = await request(baseUrl, '/api/public/coordinator-approvals/' + assistantReviewToken);
+  assert.equal(assistantReview.payload.files.filter(file => file.file_role === 'MAIN').length, 2);
   const coordinatorWork = await request(baseUrl, '/api/new/work?tab=review', {}, coordinatorCookie);
   assert.ok(coordinatorWork.payload.items.some(item=>item.id===assignedId));
   const decision = `/api/contents/${assignedId}/coordinator-decision`;
@@ -185,7 +189,13 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   assert.equal(result.response.status, 201, JSON.stringify(result.payload));
   result = await request(baseUrl, decision, { method: 'POST', body: { decision: 'APPROVED' } }, coordinatorCookie);
   assert.equal(result.payload.status, 'APPROVED', JSON.stringify(result.payload));
-
+  const assistantApproved = await request(baseUrl, '/api/contents/' + assignedId, {}, coordinatorCookie);
+  assert.equal(assistantApproved.payload.uploadFiles.length, 2);
+  assert.ok(assistantApproved.payload.uploadFiles.every(file => file.version_number === 2));
+  assert.equal(assistantApproved.payload.collaborationFiles.filter(file => file.file_role === 'MAIN').length, 4);
+  const assistantAssets = await request(baseUrl, '/api/library?q=Produksi%20Internal%20Tim', {}, assistantCookie);
+  assert.equal(assistantAssets.payload.items.filter(asset => asset.source_content_id === assignedId).length, 2);
+  
   result = await request(baseUrl, '/api/assistant-delegations', { method: 'POST', body: {
     assistantId: byRole('ASSISTANT_COORDINATOR'), permissions: ['CREATE_REQUEST', 'REVIEW_VENDOR'], active: true
   } }, coordinatorCookie);
@@ -240,6 +250,7 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   instantForm = new FormData();
   instantForm.set('changeNote', 'Intro sudah diperbaiki.');
   instantForm.set('file', new Blob([Buffer.from('video-instan-v2')], { type: 'video/mp4' }), 'video-instan-v2.mp4');
+  instantForm.append('file', new Blob(['foto-instan-v2'], { type: 'image/png' }), 'foto-instan-v2.png');
   result = await request(baseUrl, `/api/instant-videos/${instantId}/revision`, { method: 'POST', body: instantForm }, assistantCookie);
   assert.equal(result.response.status, 201, JSON.stringify(result.payload));
   assert.equal(result.payload.versionNumber, 2);
@@ -249,10 +260,13 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   assert.equal(result.payload.status, 'APPROVED');
   result = await request(baseUrl, '/api/library?q=Video%20Instan%20Internal', {}, assistantCookie);
   assert.equal(result.response.status, 200, JSON.stringify(result.payload));
-  assert.equal(result.payload.items.length, 1, 'konten yang disetujui otomatis masuk Media Library');
-  assert.equal(result.payload.items[0].source_content_id, instantId);
-  assert.match(result.payload.items[0].coverFileUrl, /^\/api\/files\/library\//);
-  result = await request(baseUrl, result.payload.items[0].coverFileUrl, {}, assistantCookie);
+  assert.equal(result.payload.items.length, 2, 'setiap file final yang disetujui otomatis masuk Media Library');
+  assert.ok(result.payload.items.every(asset => asset.source_content_id === instantId));
+  assert.deepEqual(result.payload.items.map(asset => asset.original_name).sort(), ['foto-instan-v2.png','video-instan-v2.mp4']);
+  const coveredAsset = result.payload.items.find(asset => asset.coverFileUrl);
+  assert.ok(coveredAsset, 'cover asli tetap dipertahankan');
+  assert.equal(result.payload.items.filter(asset => asset.coverFileUrl).length, 1);
+  result = await request(baseUrl, coveredAsset.coverFileUrl, {}, assistantCookie);
   assert.equal(result.response.status, 200, 'cover ikut dipromosikan ke Media Library');
   result = await request(baseUrl, `/api/contents/${instantId}/schedules`, { method: 'POST', body: { plans: [
     { channelId: 'channel-youtube', scheduledAt: '2026-10-01T10:00', uploaderId: byRole('ASSISTANT_COORDINATOR') }
@@ -271,6 +285,7 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   directorInstantForm.set('coordinatorId', byRole('COORDINATOR'));
   directorInstantForm.append('channelIds', 'channel-instagram');
   directorInstantForm.set('file', new Blob([Buffer.from('video-instan-direksi')], { type: 'video/mp4' }), 'video-instan-direksi.mp4');
+  directorInstantForm.append('file', new Blob(['foto-direksi'], { type: 'image/jpeg' }), 'foto-direksi.jpg');
   result = await request(baseUrl, '/api/instant-videos', { method: 'POST', body: directorInstantForm }, assistantCookie);
   assert.equal(result.response.status, 201, JSON.stringify(result.payload));
   const directorInstantId = result.payload.item.id;
@@ -292,7 +307,8 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   result = await request(baseUrl, `/api/contents/${directorInstantId}`, {}, assistantCookie);
   assert.equal(result.payload.item.status, 'APPROVED');
   result = await request(baseUrl, '/api/library?q=Video%20Instan%20untuk%20Direksi', {}, assistantCookie);
-  assert.equal(result.payload.items[0].source_content_id, directorInstantId, 'approval Direksi juga otomatis membuat aset final');
+  assert.equal(result.payload.items.length, 2, 'approval Direksi mempromosikan semua file final');
+  assert.ok(result.payload.items.every(asset => asset.source_content_id === directorInstantId));
 
   const vendorSimpleForm = new FormData();
   vendorSimpleForm.set('title', 'Foto Final dari Vendor');
@@ -300,7 +316,15 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   vendorSimpleForm.set('brandId', 'brand-ainet');
   vendorSimpleForm.set('contentType', 'PHOTO');
   vendorSimpleForm.set('coordinatorId', byRole('COORDINATOR'));
+  vendorSimpleForm.set('coverFile', new Blob(['cover-vendor'], { type: 'image/webp' }), 'cover-vendor.webp');
+  const noMain = await request(baseUrl, '/api/simple-contents', { method: 'POST', body: vendorSimpleForm }, vendorCookie);
+  assert.equal(noMain.response.status, 400, 'cover saja bukan file utama');
+  const tooMany = new FormData();
+  for (const [key,value] of vendorSimpleForm) tooMany.append(key,value);
+  for (let i=0;i<21;i++) tooMany.append('file', new Blob(['foto'], { type: 'image/jpeg' }), 'foto-'+i+'.jpg');
+  assert.equal((await request(baseUrl, '/api/simple-contents', { method: 'POST', body: tooMany }, vendorCookie)).response.status, 400);
   vendorSimpleForm.set('file', new Blob([Buffer.from('foto-final-vendor')], { type: 'image/jpeg' }), 'foto-final-vendor.jpg');
+  vendorSimpleForm.append('file', new Blob(['foto-final-vendor-2'], { type: 'image/png' }), 'foto-final-vendor-2.png');
   result = await request(baseUrl, '/api/simple-contents', { method: 'POST', body: vendorSimpleForm }, vendorCookie);
   assert.equal(result.response.status, 201, JSON.stringify(result.payload));
   assert.equal(result.payload.item.production_mode, 'VENDOR');
@@ -311,10 +335,14 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   result = await request(baseUrl, `/api/public/coordinator-approvals/${coordinatorToken}`);
   assert.equal(result.payload.content.production_mode, 'VENDOR');
   assert.equal(result.payload.content.content_type, 'PHOTO');
+  assert.equal(result.payload.files.filter(file => file.file_role === 'MAIN').length, 2);
+  assert.equal(result.payload.files.filter(file => file.file_role === 'COVER').length, 1);
+  for (const file of result.payload.files) assert.equal((await request(baseUrl, file.fileUrl)).response.status, 200);
   result = await request(baseUrl, `/api/public/coordinator-approvals/${coordinatorToken}/decision`, { method: 'POST', body: { decision: 'APPROVED', pin: coordinatorPin } });
   assert.equal(result.response.status, 200, JSON.stringify(result.payload));
   result = await request(baseUrl, '/api/library?q=Foto%20Final%20dari%20Vendor', {}, vendorCookie);
-  assert.equal(result.payload.items[0].source_content_id, vendorSimpleId);
+  assert.equal(result.payload.items.length, 2);
+  assert.ok(result.payload.items.every(asset => asset.source_content_id === vendorSimpleId));
 
   const vendorTaskForm = new FormData();
   vendorTaskForm.set('title', 'Video Tugas Singkat Vendor');
@@ -413,6 +441,7 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   vendorTaskResultForm = new FormData();
   vendorTaskResultForm.set('changeNote', 'CTA penutup sudah diperjelas.');
   vendorTaskResultForm.set('file', new Blob([Buffer.from('video-tugas-v2')], { type: 'video/mp4' }), 'video-tugas-v2.mp4');
+  vendorTaskResultForm.append('file', new Blob(['foto-tugas-v2'], { type: 'image/png' }), 'foto-tugas-v2.png');
   result = await request(baseUrl, `/api/simple-contents/${vendorTaskId}/revision`, { method: 'POST', body: vendorTaskResultForm }, vendorCookie);
   assert.equal(result.response.status, 201, JSON.stringify(result.payload));
   assert.equal(result.payload.versionNumber, 2);
@@ -420,7 +449,7 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   const vendorTaskReview = await request(baseUrl, `/api/contents/${vendorTaskId}`, {}, assistantCookie);
   assert.equal(vendorTaskReview.response.status, 200, JSON.stringify(vendorTaskReview.payload));
   assert.deepEqual(vendorTaskReview.payload.uploadFiles, [], 'permintaan revisi mengosongkan pilihan file final sebelumnya');
-  const selectedMain = vendorTaskReview.payload.collaborationFiles.find(file => file.phase === 'PRODUCTION_RESULT' && file.file_role === 'MAIN');
+  const selectedMain = vendorTaskReview.payload.collaborationFiles.find(file => file.original_name === 'video-tugas-v2.mp4');
   const selectedCover = vendorTaskReview.payload.collaborationFiles.find(file => file.phase === 'PRODUCTION_RESULT' && file.file_role === 'COVER');
   assert.ok(selectedMain);
   assert.ok(selectedCover);
@@ -437,6 +466,8 @@ test('alur v0.4.0: kolaborasi, approval PIN, dan publikasi multi-platform', { ti
   assert.equal(result.response.status, 410, 'Asisten dengan delegasi review Vendor juga menutup link setelah memberi keputusan');
   result = await request(baseUrl, '/api/library?q=Video%20Tugas%20Vendor%20Diperbarui', {}, vendorCookie);
   assert.equal(result.response.status, 200, JSON.stringify(result.payload));
+  assert.equal(result.payload.items.length, 1, 'file yang tidak dicentang tidak masuk Media Library');
+  assert.equal(result.payload.items[0].original_name, 'video-tugas-v2.mp4');
   assert.equal(result.payload.items[0].source_content_id, vendorTaskId);
   assert.match(result.payload.items[0].coverFileUrl, /^\/api\/files\/library\//, 'cover versi sebelumnya dipertahankan saat revisi video');
   const deletableLibraryAssetId = result.payload.items[0].id;

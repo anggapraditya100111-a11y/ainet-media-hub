@@ -28,7 +28,7 @@ const { installWorkflowV4 } = require('./workflow-v4');
 const { createAccessNotificationRelay } = require('./access-notifications');
 const { createGalleryThumbnails } = require('./gallery-thumbnails');
 
-const APP_VERSION = '0.20.10';
+const APP_VERSION = '0.20.11';
 const CALENDAR_DEFAULT_COLORS = Object.freeze({
   REQUESTED: '#64748b', BRIEFED: '#0369a1', ASSIGNED: '#6366f1', IN_PRODUCTION: '#2563eb',
   DRAFT_SUBMITTED: '#d97706', IN_REVIEW: '#b45309', REVISION_REQUIRED: '#dc2626',
@@ -172,6 +172,8 @@ function settingsPayload() {
     secondaryColor: getSetting('THEME_SECONDARY', '#f97316'),
     logoUrl: getSetting('LOGO_PATH') ? '/api/branding/logo' : '',
     appVersion: APP_VERSION,
+    maxFinalUploadFiles: MAX_FINAL_FILES,
+    maxFinalUploadMb: finalUploadLimitMb(),
     maxCollaborationUploadMb: Math.max(10, Math.min(2048, Number(getSetting('MAX_COLLAB_UPLOAD_MB', MAX_COLLAB_UPLOAD_MB)) || MAX_COLLAB_UPLOAD_MB)),
     auth: {
       oidcEnabled: OIDC.enabled,
@@ -346,7 +348,45 @@ function createUploader(folder, options = {}) {
 const draftUpload = createUploader('drafts');
 const libraryUpload = createUploader('library', { maxFiles: 2 });
 const rawFootageUpload = createUploader('raw-footage', { mediaOnly: true, maxSizeMb: MAX_COLLAB_UPLOAD_MB });
-const simpleContentUpload = createUploader('drafts', { maxSizeMb: MAX_COLLAB_UPLOAD_MB, maxFiles: 2 });
+const MAX_FINAL_FILES = 20;
+const simpleContentUpload = createUploader('drafts', { maxSizeMb: MAX_COLLAB_UPLOAD_MB, maxFiles: MAX_FINAL_FILES + 1 });
+
+function finalUploadLimitMb() {
+  return Math.min(MAX_COLLAB_UPLOAD_MB, Math.max(10, Number(getSetting('MAX_COLLAB_UPLOAD_MB', MAX_COLLAB_UPLOAD_MB)) || MAX_COLLAB_UPLOAD_MB));
+}
+
+function finalUploadFiles(req, label = 'final') {
+  const files = req.files?.file || (req.file ? [req.file] : []);
+  if (!files.length) throw new AppError('File ' + label + ' wajib dipilih.');
+  if (files.length > MAX_FINAL_FILES) throw new AppError('Maksimal ' + MAX_FINAL_FILES + ' file utama.');
+  if (files.reduce((sum, file) => sum + file.size, 0) > finalUploadLimitMb() * 1024 * 1024) {
+    throw new AppError('Total ukuran file utama maksimal ' + finalUploadLimitMb() + ' MB.', 413);
+  }
+  return files;
+}
+
+// Hash on disk in bounded chunks rather than loading a large video into RAM.
+function checksumFile(filePath) {
+  const hash = crypto.createHash('sha256');
+  const fd = fs.openSync(filePath, 'r');
+  const buffer = Buffer.allocUnsafe(1024 * 1024);
+  try {
+    let length;
+    while ((length = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) hash.update(buffer.subarray(0, length));
+    return hash.digest('hex');
+  } finally { fs.closeSync(fd); }
+}
+
+function saveFinalMainFiles(contentId, versionNumber, files, userId, timestamp) {
+  const insert = db.prepare(`INSERT INTO collaboration_files(id,content_id,phase,version_number,file_path,original_name,mime_type,file_size,file_role,checksum,uploaded_by,is_final,created_at)
+    VALUES(?,?,'PRODUCTION_RESULT',?,?,?,?,?,'MAIN',?,?,1,?)`);
+  return files.map(file => {
+    const id = newId('file');
+    insert.run(id, contentId, versionNumber, path.join('drafts', file.filename), safeFilename(file.originalname),
+      file.mimetype, file.size, checksumFile(file.path), userId, timestamp);
+    return id;
+  });
+}
 const proofUpload = createUploader('proofs');
 const logoUpload = createUploader('branding', { imagesOnly: true });
 
@@ -514,14 +554,15 @@ function replaceCoordinatorApprovalLink({ contentId, coordinatorId, fileIds, cre
 }
 
 function latestSimpleContentFileIds(contentId) {
-  const ids = [];
-  for (const role of ['MAIN', 'COVER']) {
-    const row = db.prepare(`SELECT id FROM collaboration_files
-      WHERE content_id=? AND phase='PRODUCTION_RESULT' AND file_role=?
-      ORDER BY version_number DESC,created_at DESC LIMIT 1`).get(contentId, role);
-    if (row) ids.push(row.id);
-  }
-  return ids;
+  const mains = db.prepare(`SELECT id FROM collaboration_files
+    WHERE content_id=? AND phase='PRODUCTION_RESULT' AND file_role='MAIN'
+      AND version_number=(SELECT MAX(version_number) FROM collaboration_files
+        WHERE content_id=? AND phase='PRODUCTION_RESULT' AND file_role='MAIN')
+    ORDER BY rowid`).all(contentId, contentId).map(row => row.id);
+  const cover = db.prepare(`SELECT id FROM collaboration_files
+    WHERE content_id=? AND phase='PRODUCTION_RESULT' AND file_role='COVER'
+    ORDER BY version_number DESC,created_at DESC LIMIT 1`).get(contentId);
+  return cover ? [...mains, cover.id] : mains;
 }
 
 function notifyVendor(vendorId, type, title, body, link) {
@@ -1032,9 +1073,9 @@ function createSimpleContent(req, res, next) {
     if (!hasPermission(req.user, 'content.simple_create') && !hasPermission(req.user, 'content.instant_create')) {
       throw new AppError('Anda tidak dapat mengunggah konten final.', 403);
     }
-    const finalFile = requestFile(req, 'file');
+    const finalFiles = finalUploadFiles(req, 'final');
+    const finalFile = finalFiles[0];
     const coverFile = requestFile(req, 'coverFile');
-    if (!finalFile) throw new AppError('File final wajib dipilih.');
     validateCoverFile(coverFile);
     const vendorSubmission = req.user.role === 'VENDOR';
     if (vendorSubmission && !req.user.vendorId) throw new AppError('Akun Vendor belum terhubung ke data Vendor.', 403);
@@ -1065,16 +1106,14 @@ function createSimpleContent(req, res, next) {
 
     const id = newId('cnt');
     const versionId = newId('ver');
-    const fileId = newId('file');
     const timestamp = nowIso();
     const contentNo = nextContentNumber();
     const title = requiredText(req.body.title, 'Judul', 200);
     const relativePath = path.join('drafts', finalFile.filename);
     const originalName = safeFilename(finalFile.originalname);
-    const digest = checksum(fs.readFileSync(finalFile.path));
     const cover = coverFile ? {
       filePath: path.join('drafts', coverFile.filename), originalName: safeFilename(coverFile.originalname),
-      mimeType: coverFile.mimetype, fileSize: coverFile.size, checksum: checksum(fs.readFileSync(coverFile.path))
+      mimeType: coverFile.mimetype, fileSize: coverFile.size, checksum: checksumFile(coverFile.path)
     } : null;
     let coordinatorApproval;
     db.transaction(() => {
@@ -1094,9 +1133,7 @@ function createSimpleContent(req, res, next) {
         VALUES(?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(versionId, id, relativePath, originalName, finalFile.mimetype, finalFile.size,
         cover?.filePath || null, cover?.originalName || null, cover?.mimeType || null, cover?.fileSize || null, cover?.checksum || null,
         cleanText(req.body.caption, 5000), 'Konten final versi 1', req.user.id, timestamp);
-      db.prepare(`INSERT INTO collaboration_files(id,content_id,phase,version_number,file_path,original_name,mime_type,file_size,file_role,checksum,uploaded_by,is_final,created_at)
-        VALUES(?,?,'PRODUCTION_RESULT',1,?,?,?,?, 'MAIN',?,?,1,?)`).run(fileId, id, relativePath, originalName, finalFile.mimetype, finalFile.size, digest, req.user.id, timestamp);
-      const fileIds = [fileId];
+      const fileIds = saveFinalMainFiles(id, 1, finalFiles, req.user.id, timestamp);
       if (cover) {
         const coverId = newId('file');
         db.prepare(`INSERT INTO collaboration_files(id,content_id,phase,version_number,file_path,original_name,mime_type,file_size,file_role,checksum,uploaded_by,is_final,created_at)
@@ -1107,14 +1144,14 @@ function createSimpleContent(req, res, next) {
       db.prepare(`INSERT INTO workflow_events(id,content_id,from_status,to_status,action,note,actor_id,created_at)
         VALUES(?,?,NULL,'DRAFT_SUBMITTED','CREATE_SIMPLE_CONTENT','Konten final langsung dikirim untuk review Koordinator',?,?)`).run(newId('evt'), id, req.user.id, timestamp);
       recordAudit({ actorId: req.user.id, entityType: 'CONTENT', entityId: id, action: 'CREATE_SIMPLE_CONTENT',
-        after: { contentNo, title, contentType, source: vendorSubmission ? 'VENDOR' : 'INTERNAL', coordinatorId, channelIds, originalName, size: finalFile.size, cover: cover?.originalName || null }, ip: requestIp(req) });
+        after: { contentNo, title, contentType, source: vendorSubmission ? 'VENDOR' : 'INTERNAL', coordinatorId, channelIds, originalName, size: finalFile.size, files: finalFiles.map(file => ({ name: safeFilename(file.originalname), size: file.size })), cover: cover?.originalName || null }, ip: requestIp(req) });
     })();
     notifyUser(coordinatorId, 'SIMPLE_CONTENT_SUBMITTED', `Konten baru ${contentNo}`, `${req.user.name} mengirim ${title} untuk review.`, `/contents/${id}`);
     res.status(201).json({ item: getContent(id, req.user), approvalUrl: coordinatorApproval.url });
   } catch (error) { removeRequestUploads(req); next(error); }
 }
 
-const simpleResultFields = simpleContentUpload.fields([{ name: 'file', maxCount: 1 }, { name: 'coverFile', maxCount: 1 }]);
+const simpleResultFields = simpleContentUpload.fields([{ name: 'file', maxCount: MAX_FINAL_FILES }, { name: 'coverFile', maxCount: 1 }]);
 app.post('/api/simple-contents', authRequired, simpleResultFields, createSimpleContent);
 // Endpoint lama dipertahankan agar aplikasi yang belum diperbarui tetap dapat mengirim konten.
 app.post('/api/instant-videos', authRequired, simpleResultFields, createSimpleContent);
@@ -1403,7 +1440,8 @@ app.patch('/api/simple-contents/:id', authRequired, (req, res, next) => {
 
 app.post(['/api/vendor-tasks/:id/result', '/api/production-tasks/:id/result'], authRequired, simpleResultFields, (req, res, next) => {
   try {
-    const finalFile = requestFile(req, 'file');
+    const finalFiles = finalUploadFiles(req, 'final');
+    const finalFile = finalFiles[0];
     const coverFile = requestFile(req, 'coverFile');
     validateCoverFile(coverFile);
     const item = getContent(req.params.id, req.user);
@@ -1414,23 +1452,18 @@ app.post(['/api/vendor-tasks/:id/result', '/api/production-tasks/:id/result'], a
     const producer = isAssistant ? 'Asisten' : 'Vendor';
     const action = isAssistant ? 'SUBMIT_ASSISTANT_RESULT' : 'SUBMIT_SIMPLE_VENDOR_RESULT';
     if (item.status !== 'IN_PRODUCTION') throw new AppError('Hasil hanya dapat dikirim pada tugas yang sedang dikerjakan.', 409);
-    if (!finalFile) throw new AppError('File final wajib dipilih.');
     const versionNumber = Number(db.prepare('SELECT COALESCE(MAX(version_number),0)+1 AS n FROM content_versions WHERE content_id=?').get(item.id).n);
     const relativePath = path.join('drafts', finalFile.filename);
     const originalName = safeFilename(finalFile.originalname);
-    const cover = coverFile ? { filePath: path.join('drafts', coverFile.filename), originalName: safeFilename(coverFile.originalname), mimeType: coverFile.mimetype, fileSize: coverFile.size, checksum: checksum(fs.readFileSync(coverFile.path)) } : null;
+    const cover = coverFile ? { filePath: path.join('drafts', coverFile.filename), originalName: safeFilename(coverFile.originalname), mimeType: coverFile.mimetype, fileSize: coverFile.size, checksum: checksumFile(coverFile.path) } : null;
     const timestamp = nowIso();
-    const fileId = newId('file');
     let coordinatorApproval;
     db.transaction(() => {
       db.prepare(`INSERT INTO content_versions(id,content_id,version_number,file_path,original_name,mime_type,file_size,cover_file_path,cover_original_name,cover_mime_type,cover_file_size,cover_checksum,caption,change_note,submitted_by,created_at)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(newId('ver'), item.id, versionNumber, relativePath, originalName, finalFile.mimetype, finalFile.size,
         cover?.filePath || null, cover?.originalName || null, cover?.mimeType || null, cover?.fileSize || null, cover?.checksum || null,
         cleanText(req.body.caption, 5000), cleanText(req.body.changeNote, 1000) || `Hasil final ${producer}`, req.user.id, timestamp);
-      db.prepare(`INSERT INTO collaboration_files(id,content_id,phase,version_number,file_path,original_name,mime_type,file_size,file_role,checksum,uploaded_by,is_final,created_at)
-        VALUES(?,?,'PRODUCTION_RESULT',?,?,?,?,?,'MAIN',?,?,1,?)`).run(fileId, item.id, versionNumber, relativePath, originalName,
-        finalFile.mimetype, finalFile.size, checksum(fs.readFileSync(finalFile.path)), req.user.id, timestamp);
-      const fileIds = [fileId];
+      const fileIds = saveFinalMainFiles(item.id, versionNumber, finalFiles, req.user.id, timestamp);
       if (coverFile && cover) {
         const coverId = newId('file');
         db.prepare(`INSERT INTO collaboration_files(id,content_id,phase,version_number,file_path,original_name,mime_type,file_size,file_role,checksum,uploaded_by,is_final,created_at)
@@ -1452,7 +1485,7 @@ app.post(['/api/vendor-tasks/:id/result', '/api/production-tasks/:id/result'], a
         VALUES(?,?,'IN_PRODUCTION','DRAFT_SUBMITTED',?,?,?,?)`).run(newId('evt'), item.id, action,
         cleanText(req.body.changeNote, 1000) || `Hasil final ${producer} dikirim`, req.user.id, timestamp);
       recordAudit({ actorId: req.user.id, entityType: 'CONTENT_VERSION', entityId: item.id, action,
-        after: { versionNumber, originalName, size: finalFile.size, cover: cover?.originalName || null }, ip: requestIp(req) });
+        after: { versionNumber, originalName, size: finalFile.size, files: finalFiles.map(file => ({ name: safeFilename(file.originalname), size: file.size })), cover: cover?.originalName || null }, ip: requestIp(req) });
     })();
     notifyUser(item.coordinator_id, isAssistant ? 'RESULT_SUBMITTED' : 'SIMPLE_VENDOR_RESULT', `Hasil ${producer} ${item.content_no}`, `${req.user.name} mengirim ${item.title} untuk review.`, `/contents/${item.id}`);
     res.status(201).json({ item: getContent(item.id, req.user), versionNumber, approvalUrl: coordinatorApproval.url });
@@ -1461,7 +1494,8 @@ app.post(['/api/vendor-tasks/:id/result', '/api/production-tasks/:id/result'], a
 
 function submitSimpleContentRevision(req, res, next) {
   try {
-    const finalFile = requestFile(req, 'file');
+    const finalFiles = finalUploadFiles(req, 'revisi');
+    const finalFile = finalFiles[0];
     const coverFile = requestFile(req, 'coverFile');
     validateCoverFile(coverFile);
     if (!hasPermission(req.user, 'content.simple_create') && !hasPermission(req.user, 'content.instant_create')) throw new AppError('Anda tidak dapat mengirim revisi konten.', 403);
@@ -1470,20 +1504,17 @@ function submitSimpleContentRevision(req, res, next) {
     const assignedAssistant = req.user.role === 'ASSISTANT_COORDINATOR' && item.production_assistant_id === req.user.id;
     if (item.workflow_type !== 'INSTANT' || (item.created_by !== req.user.id && !assignedVendor && !assignedAssistant)) throw new AppError('Konten ini bukan unggahan atau tugas Anda.', 403);
     if (item.status !== 'REVISION_REQUIRED') throw new AppError('Revisi hanya dapat dikirim ketika diminta Koordinator.', 409);
-    if (!finalFile) throw new AppError('File revisi wajib dipilih.');
     const versionNumber = Number(db.prepare('SELECT COALESCE(MAX(version_number),0)+1 AS n FROM content_versions WHERE content_id=?').get(item.id).n);
     const relativePath = path.join('drafts', finalFile.filename);
     const originalName = safeFilename(finalFile.originalname);
     const timestamp = nowIso();
-    const digest = checksum(fs.readFileSync(finalFile.path));
     const previousVersion = db.prepare('SELECT * FROM content_versions WHERE content_id=? ORDER BY version_number DESC LIMIT 1').get(item.id);
-    const cover = coverFile ? { filePath: path.join('drafts', coverFile.filename), originalName: safeFilename(coverFile.originalname), mimeType: coverFile.mimetype, fileSize: coverFile.size, checksum: checksum(fs.readFileSync(coverFile.path)) } : previousVersion?.cover_file_path ? {
+    const cover = coverFile ? { filePath: path.join('drafts', coverFile.filename), originalName: safeFilename(coverFile.originalname), mimeType: coverFile.mimetype, fileSize: coverFile.size, checksum: checksumFile(coverFile.path) } : previousVersion?.cover_file_path ? {
       filePath: previousVersion.cover_file_path, originalName: previousVersion.cover_original_name, mimeType: previousVersion.cover_mime_type,
       fileSize: previousVersion.cover_file_size, checksum: previousVersion.cover_checksum
     } : null;
     const coordinator = db.prepare("SELECT id,name,approval_pin_hash,approval_pin_salt FROM users WHERE id=? AND role='COORDINATOR' AND active=1").get(item.coordinator_id);
     if (!coordinator?.approval_pin_hash || !coordinator?.approval_pin_salt) throw new AppError('Koordinator belum memiliki PIN approval aktif.', 409);
-    const fileId = newId('file');
     let coordinatorApproval;
     db.transaction(() => {
       db.prepare(`INSERT INTO content_versions(id,content_id,version_number,file_path,original_name,mime_type,file_size,cover_file_path,cover_original_name,cover_mime_type,cover_file_size,cover_checksum,caption,change_note,submitted_by,created_at)
@@ -1491,10 +1522,7 @@ function submitSimpleContentRevision(req, res, next) {
         cover?.filePath || null, cover?.originalName || null, cover?.mimeType || null, cover?.fileSize || null, cover?.checksum || null,
         cleanText(req.body.caption, 5000) || item.caption, cleanText(req.body.changeNote, 1000) || `Revisi konten versi ${versionNumber}`, req.user.id, timestamp);
       db.prepare('UPDATE collaboration_files SET is_final=0 WHERE content_id=?').run(item.id);
-      db.prepare(`INSERT INTO collaboration_files(id,content_id,phase,version_number,file_path,original_name,mime_type,file_size,file_role,checksum,uploaded_by,is_final,created_at)
-        VALUES(?,?,'PRODUCTION_RESULT',?,?,?,?,?,'MAIN',?,?,1,?)`).run(fileId, item.id, versionNumber, relativePath, originalName,
-        finalFile.mimetype, finalFile.size, digest, req.user.id, timestamp);
-      const fileIds = [fileId];
+      const fileIds = saveFinalMainFiles(item.id, versionNumber, finalFiles, req.user.id, timestamp);
       if (coverFile && cover) {
         const coverId = newId('file');
         db.prepare(`INSERT INTO collaboration_files(id,content_id,phase,version_number,file_path,original_name,mime_type,file_size,file_role,checksum,uploaded_by,is_final,created_at)
@@ -1512,7 +1540,7 @@ function submitSimpleContentRevision(req, res, next) {
         cleanText(req.body.changeNote, 1000) || `Versi ${versionNumber}`, req.user.id, timestamp);
       coordinatorApproval = replaceCoordinatorApprovalLink({ contentId: item.id, coordinatorId: item.coordinator_id, fileIds, createdBy: req.user.id, reason: 'Diganti oleh revisi konten.' });
       recordAudit({ actorId: req.user.id, entityType: 'CONTENT_VERSION', entityId: item.id, action: 'SUBMIT_SIMPLE_REVISION',
-        after: { versionNumber, originalName, size: finalFile.size, cover: cover?.originalName || null }, ip: requestIp(req) });
+        after: { versionNumber, originalName, size: finalFile.size, files: finalFiles.map(file => ({ name: safeFilename(file.originalname), size: file.size })), cover: cover?.originalName || null }, ip: requestIp(req) });
     })();
     notifyUser(item.coordinator_id, 'SIMPLE_CONTENT_RESUBMITTED', `Revisi ${item.content_no}`, `${req.user.name} mengirim versi ${versionNumber}.`, `/contents/${item.id}`);
     res.status(201).json({ item: getContent(item.id, req.user), versionNumber, approvalUrl: coordinatorApproval.url });
@@ -2370,50 +2398,64 @@ function autoPromoteSimpleContent(contentId, actorId) {
   const item = db.prepare(`SELECT id,content_no,title,description,caption,brand_id,workflow_type
     FROM contents WHERE id=?`).get(contentId);
   if (!item || item.workflow_type !== 'INSTANT') return null;
-  const existing = db.prepare('SELECT id FROM media_assets WHERE source_content_id=?').get(contentId);
+  const existing = db.prepare('SELECT id FROM media_assets WHERE source_content_id=? LIMIT 1').get(contentId);
   if (existing) return existing.id;
   const version = db.prepare(`SELECT * FROM content_versions WHERE content_id=?
     ORDER BY is_approved DESC,version_number DESC LIMIT 1`).get(contentId);
   if (!version) throw new AppError('Versi final tidak ditemukan untuk Media Library.', 409);
+  const selected = db.prepare(`SELECT cf.* FROM content_upload_files cuf JOIN collaboration_files cf ON cf.id=cuf.file_id
+    WHERE cuf.content_id=? AND cf.content_id=? AND cf.phase='PRODUCTION_RESULT' ORDER BY cuf.rowid`).all(contentId, contentId);
+  const mains = selected.length ? selected.filter(file => file.file_role !== 'COVER') : [version];
+  if (!mains.length) throw new AppError('File utama final belum dipilih.', 409);
+  const cover = selected.length ? selected.find(file => file.file_role === 'COVER') : version.cover_file_path ? {
+    file_path: version.cover_file_path, original_name: version.cover_original_name,
+    mime_type: version.cover_mime_type, file_size: version.cover_file_size, checksum: version.cover_checksum
+  } : null;
   const root = path.resolve(UPLOAD_DIR);
-  const source = path.resolve(root, version.file_path);
-  if (!source.startsWith(`${root}${path.sep}`) || !fs.existsSync(source)) throw new AppError('Berkas final tidak ditemukan.', 404);
-  const filename = `${crypto.randomUUID()}${path.extname(version.original_name).toLowerCase()}`;
-  const destination = path.join(UPLOAD_DIR, 'library', filename);
-  fs.copyFileSync(source, destination);
-  let coverCopy = null;
-  if (version.cover_file_path) {
-    const coverSource = path.resolve(root, version.cover_file_path);
-    if (coverSource.startsWith(`${root}${path.sep}`) && fs.existsSync(coverSource)) {
-      const coverFilename = `${crypto.randomUUID()}${path.extname(version.cover_original_name || version.cover_file_path).toLowerCase()}`;
-      const coverDestination = path.join(UPLOAD_DIR, 'library', coverFilename);
-      fs.copyFileSync(coverSource, coverDestination);
-      coverCopy = { filePath: path.join('library', coverFilename), destination: coverDestination };
-    }
+  const copied = [];
+  function copyToLibrary(file) {
+    const source = path.resolve(root, file.file_path);
+    if (!source.startsWith(root + path.sep) || !fs.existsSync(source)) throw new AppError('Berkas final tidak ditemukan.', 404);
+    const filename = crypto.randomUUID() + path.extname(safeFilename(file.original_name)).toLowerCase();
+    const destination = path.join(root, 'library', filename);
+    copied.push(destination);
+    fs.copyFileSync(source, destination);
+    return { filePath: path.join('library', filename), checksum: file.checksum || checksumFile(destination) };
   }
-  const assetId = newId('ast');
-  const assetVersionId = newId('av');
-  const timestamp = nowIso();
-  const category = /^(image|video)\//.test(version.mime_type) ? 'PHOTO_VIDEO' : 'CAMPAIGN';
-  db.prepare(`INSERT INTO media_assets(
-    id,code,title,description,category,brand_id,status,active_version_id,owner_id,source_content_id,created_at,updated_at
-  ) VALUES(?,?,?,?,?,?,'ACTIVE',?,?,?,?,?)`).run(
-    assetId, nextAssetCode(), item.title,
-    cleanText(item.description || item.caption || `Konten final dari ${item.content_no}`, 2000),
-    category, item.brand_id, assetVersionId, actorId, contentId, timestamp, timestamp
-  );
-  db.prepare(`INSERT INTO media_asset_versions(
-    id,asset_id,version_number,file_path,original_name,mime_type,file_size,checksum,cover_file_path,cover_original_name,cover_mime_type,cover_file_size,cover_checksum,notes,uploaded_by,created_at
-  ) VALUES(?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    assetVersionId, assetId, path.join('library', filename), version.original_name, version.mime_type,
-    version.file_size, checksum(fs.readFileSync(destination)), coverCopy?.filePath || null, version.cover_original_name || null,
-    version.cover_mime_type || null, version.cover_file_size || null, coverCopy ? checksum(fs.readFileSync(coverCopy.destination)) : null,
-    `Otomatis dari ${item.content_no} versi ${version.version_number}`,
-    actorId, timestamp
-  );
-  recordAudit({ actorId, entityType: 'MEDIA_ASSET', entityId: assetId, action: 'AUTO_PROMOTE_APPROVED_CONTENT',
-    after: { contentId, contentVersionId: version.id } });
-  return assetId;
+  let firstId = null;
+  try {
+    for (const [index, file] of mains.entries()) {
+      const mainCopy = copyToLibrary(file);
+      const coverCopy = index === 0 && cover ? copyToLibrary(cover) : null;
+      const assetId = newId('ast');
+      const assetVersionId = newId('av');
+      const timestamp = nowIso();
+      const category = /^(image|video)\//.test(file.mime_type) ? 'PHOTO_VIDEO' : 'CAMPAIGN';
+      const title = mains.length === 1 ? item.title : cleanText(item.title, 140) + ' · ' + cleanText(file.original_name, 56);
+      db.prepare(`INSERT INTO media_assets(
+        id,code,title,description,category,brand_id,status,active_version_id,owner_id,source_content_id,created_at,updated_at
+      ) VALUES(?,?,?,?,?,?,'ACTIVE',?,?,?,?,?)`).run(
+        assetId, nextAssetCode(), title,
+        cleanText(item.description || item.caption || `Konten final dari ${item.content_no}`, 2000),
+        category, item.brand_id, assetVersionId, actorId, contentId, timestamp, timestamp
+      );
+      db.prepare(`INSERT INTO media_asset_versions(
+        id,asset_id,version_number,file_path,original_name,mime_type,file_size,checksum,cover_file_path,cover_original_name,cover_mime_type,cover_file_size,cover_checksum,notes,uploaded_by,created_at
+      ) VALUES(?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        assetVersionId, assetId, mainCopy.filePath, file.original_name, file.mime_type, file.file_size,
+        mainCopy.checksum, coverCopy?.filePath || null, coverCopy ? cover.original_name : null,
+        coverCopy ? cover.mime_type : null, coverCopy ? cover.file_size : null, coverCopy?.checksum || null,
+        `Otomatis dari ${item.content_no} versi ${version.version_number}`, actorId, timestamp
+      );
+      recordAudit({ actorId, entityType: 'MEDIA_ASSET', entityId: assetId, action: 'AUTO_PROMOTE_APPROVED_CONTENT',
+        after: { contentId, contentVersionId: version.id, collaborationFileId: selected.length ? file.id : null } });
+      if (!firstId) firstId = assetId;
+    }
+    return firstId;
+  } catch (error) {
+    for (const destination of copied) { try { fs.unlinkSync(destination); } catch {} }
+    throw error;
+  }
 }
 
 function serializeAsset(row, user) {
@@ -3153,8 +3195,12 @@ app.use((req, res, next) => {
 
 app.use((error, req, res, _next) => {
   if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-    const limit = req.path.startsWith('/api/raw-footage') ? MAX_COLLAB_UPLOAD_MB : MAX_UPLOAD_MB;
+    const limit = /\/api\/(simple-contents|instant-videos|vendor-tasks|production-tasks|raw-footage)/.test(req.path) ? MAX_COLLAB_UPLOAD_MB : MAX_UPLOAD_MB;
     return res.status(413).json({ error: `Ukuran berkas maksimal ${limit} MB.` });
+  }
+  if (error instanceof multer.MulterError) {
+    return res.status(400).json({ error: error.code === 'LIMIT_FILE_COUNT' || error.code === 'LIMIT_UNEXPECTED_FILE'
+      ? 'Jumlah atau jenis field file melebihi batas upload.' : error.message });
   }
   const status = Number(error.status || error.statusCode || 500);
   if (status >= 500) console.error(error);

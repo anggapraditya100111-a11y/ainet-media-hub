@@ -260,7 +260,7 @@ test('alur konten sederhana tersedia untuk internal dan vendor dengan revisi ser
   assert.match(app, /\/api\/simple-contents/);
   assert.match(app, /Produksi Vendor/);
   assert.match(app, /Produksi Internal/);
-  assert.match(app, /File final \*/);
+  assert.match(app, /File utama \*/);
   assert.match(app, /data-copy-coordinator-approval/);
   assert.match(app, /Salin Link Approval/);
   assert.match(app, /approval\.canCancel/);
@@ -306,4 +306,26 @@ test('workflow kolaborasi lama tetap tersedia untuk arsip dan kompatibilitas', (
   assert.match(app, /Jadwal per Platform/);
   assert.match(css, /\.discussion-list/);
   assert.match(css, /\.upload-progress/);
+});
+
+test('file utama dapat ditambah berkali-kali, tanpa duplikat dan dengan batas jumlah/ukuran', () => {
+  const start = app.indexOf('function appendFinalFiles(');
+  const end = app.indexOf('function bindFinalFilePicker(', start);
+  const append = vm.runInNewContext(app.slice(start, end) + '\nappendFinalFiles');
+  const file = (name, size) => ({ name, size, lastModified: 1, type: 'image/png' });
+  const queue = [];
+  append(queue, [file('a.png', 3), file('b.png', 4)], 3, 10);
+  const result = append(queue, [file('a.png', 3), file('c.png', 2), file('d.png', 1)], 3, 10);
+  assert.deepEqual(queue.map(f => f.name), ['a.png','b.png','c.png']);
+  assert.equal(result.duplicates, 1);
+  assert.equal(result.rejected, 1);
+  queue.splice(1,1);
+  const tooBig = append(queue, [file('big.png', 8), file('d.png', 1)], 3, 10);
+  assert.equal(tooBig.rejected,1);
+  assert.deepEqual(queue.map(f => f.name), ['a.png','c.png','d.png']);
+  assert.match(app, /data-final-file-picker multiple hidden/);
+  assert.match(app, /body\.append\('file', file\)/);
+  for (const id of ['simple-content-form', 'vendor-task-result-form', 'simple-revision-form']) {
+    assert.ok(app.includes("bindFinalFilePicker($('#"+id+"'))"));
+  }
 });

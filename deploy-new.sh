@@ -18,7 +18,7 @@ old_container="$(docker compose ps -q media-hub)"
 old_image="$(docker inspect --format '{{.Image}}' "$old_container")"
 rollback_tag="ainet-media-hub:rollback-$(date +%Y%m%d-%H%M%S)"
 docker image tag "$old_image" "$rollback_tag"
-target_image="ainet-media-hub:0.20.10"
+target_image="ainet-media-hub:0.20.11"
 echo "Image rollback: $rollback_tag"
 echo "Build image baru; container lama tetap aktif..."
 docker compose build media-hub
@@ -50,10 +50,11 @@ rollback() {
 }
 echo "Mengganti container Media Hub..."
 if ! docker compose up -d --no-build --force-recreate media-hub; then rollback; fi
-if ! wait_health "0.20.10"; then rollback; fi
+if ! wait_health "0.20.11"; then rollback; fi
 if ! curl --fail --silent --max-time 5 "http://127.0.0.1:$app_port/" | grep -Fq 'data-interface="new"'; then rollback; fi
 # Verify the New-only polish stylesheet is present and is not an SPA fallback.
 if ! curl --fail --silent --max-time 5 "http://127.0.0.1:$app_port/new/polish.css?v=8" | grep -F -- '--mh-sidebar:' >/dev/null; then rollback; fi
+if ! curl --fail --silent --max-time 5 "http://127.0.0.1:$app_port/result-files.css?v=1" | grep -F 'result-file-queue' >/dev/null; then rollback; fi
 # Check the actual new styles and images before accepting the upgraded container.
 if ! curl --fail --silent --max-time 5 "http://127.0.0.1:$app_port/new/liquid-glass.css?v=9" | grep -F -- '--mh-glass:' >/dev/null; then rollback; fi
 if ! curl --fail --silent --max-time 5 "http://127.0.0.1:$app_port/edge-light.css?v=1" | grep -F 'mh-edge-orbit' >/dev/null; then rollback; fi
@@ -66,4 +67,4 @@ if ! curl --fail --silent --max-time 5 "http://127.0.0.1:$app_port/new/icons/ass
 for variant in svg svg-dark; do
   if ! curl --fail --silent --max-time 5 "http://127.0.0.1:$app_port/new/icons/$variant/work.svg" | grep -F '<svg xmlns=' >/dev/null; then rollback; fi
 done
-echo "New 0.20.10 aktif. Uji login Classic/New dan alur operasional."
+echo "New 0.20.11 aktif. Uji login Classic/New dan alur operasional."

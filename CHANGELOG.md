@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.11 — 2026-12-22
+
+- File utama pada Upload Hasil Jadi, hasil penugasan, dan revisi dapat ditambah berulang, dihapus dari antrean sebelum dikirim, dan diunggah bersama dalam satu konten (maks. 20 file, total sesuai batas upload yang berlaku).
+- Semua file utama versi terbaru tersedia untuk review/approval dan pilihan Petugas Upload. Cover tetap satu dan opsional.
+- Media Library menyimpan setiap file final yang dipilih sebagai aset tersendiri, tetap terhubung ke konten asal; cover terpasang pada aset pertama. Kompatibel dengan upload lama satu file.
+
 ## 0.20.10 — 2026-12-21
 
 - Login desktop: visual studio diperbesar, transisi tepi transparan menyatu ke latar; tidak lagi seperti kotak gambar terpisah.
