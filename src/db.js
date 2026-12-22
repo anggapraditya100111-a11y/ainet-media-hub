@@ -616,8 +616,14 @@ function initDatabase() {
 function migrateSimpleContentLibrary() {
   const columns = new Set(db.prepare('PRAGMA table_info(media_assets)').all().map(column => column.name));
   if (!columns.has('source_content_id')) db.exec('ALTER TABLE media_assets ADD COLUMN source_content_id TEXT REFERENCES contents(id)');
-  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_assets_source_content
-    ON media_assets(source_content_id) WHERE source_content_id IS NOT NULL`);
+  // A single approved content may now produce several independent library assets.
+  // Preserve the existing content relationship and replace its one-to-one index.
+  db.transaction(() => {
+    const index = db.prepare('PRAGMA index_list(media_assets)').all().find(row => row.name === 'idx_assets_source_content');
+    if (index?.unique) db.exec('DROP INDEX idx_assets_source_content');
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_assets_source_content
+      ON media_assets(source_content_id) WHERE source_content_id IS NOT NULL`);
+  })();
 }
 
 function migrateApprovalSecurityAndReferences() {
@@ -800,11 +806,11 @@ function migrateCoordinatorReviewFiles() {
       AND NOT EXISTS (SELECT 1 FROM content_upload_files cuf WHERE cuf.content_id=contents.id)`).all();
   const insert = db.prepare('INSERT OR IGNORE INTO content_upload_files(content_id,file_id,selected_by,selected_at) VALUES(?,?,?,?)');
   for (const item of legacyItems) {
-    for (const role of ['MAIN', 'COVER']) {
-      const file = db.prepare(`SELECT id FROM collaboration_files WHERE content_id=? AND phase='PRODUCTION_RESULT' AND file_role=?
-        ORDER BY version_number DESC,created_at DESC LIMIT 1`).get(item.id, role);
-      if (file) insert.run(item.id, file.id, item.selected_by, item.updated_at || nowIso());
-    }
+    const mains = db.prepare(`SELECT id FROM collaboration_files WHERE content_id=? AND phase='PRODUCTION_RESULT' AND file_role='MAIN'
+      AND version_number=(SELECT MAX(version_number) FROM collaboration_files WHERE content_id=? AND phase='PRODUCTION_RESULT' AND file_role='MAIN')`).all(item.id, item.id);
+    const cover = db.prepare(`SELECT id FROM collaboration_files WHERE content_id=? AND phase='PRODUCTION_RESULT' AND file_role='COVER'
+      ORDER BY version_number DESC,created_at DESC LIMIT 1`).get(item.id);
+    for (const file of [...mains, ...(cover ? [cover] : [])]) insert.run(item.id, file.id, item.selected_by, item.updated_at || nowIso());
   }
 }
 

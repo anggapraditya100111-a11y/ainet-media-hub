@@ -663,6 +663,102 @@ function showAssistantDelegationForm(data, existing = null) {
   });
 }
 
+function finalFilePickerMarkup(label = 'File utama *') {
+  const maxFiles = state.config.maxFinalUploadFiles || 20;
+  const maxMb = state.config.maxFinalUploadMb || state.config.maxCollaborationUploadMb || 500;
+  return `<section class="field full result-file-queue" data-final-file-queue>
+    <span class="result-file-label">${escapeHtml(label)}</span>
+    <small>Video, foto, desain, atau dokumen · maks. ${number(maxFiles)} file; total ${number(maxMb)} MB.</small>
+    <input type="file" data-final-file-picker multiple hidden accept="image/*,video/*,audio/*,.pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
+    <button type="button" class="btn btn-ghost result-file-add" data-final-file-add>＋ Tambah File</button>
+    <div class="result-file-list" data-final-file-list></div>
+    <small data-final-file-summary role="status" aria-live="polite"></small>
+  </section>`;
+}
+
+// Keep native File objects across repeated picker selections, without replacing
+// earlier files or relying on DataTransfer support in mobile browsers.
+function appendFinalFiles(queue, incoming, maxFiles, maxBytes) {
+  let total = queue.reduce((sum, file) => sum + file.size, 0);
+  let duplicates = 0, rejected = 0;
+  const keys = new Set(queue.map(file => JSON.stringify([file.name, file.size, file.lastModified, file.type])));
+  for (const file of incoming) {
+    const key = JSON.stringify([file.name, file.size, file.lastModified, file.type]);
+    if (keys.has(key)) { duplicates++; continue; }
+    if (queue.length >= maxFiles || total + file.size > maxBytes) { rejected++; continue; }
+    queue.push(file); keys.add(key); total += file.size;
+  }
+  return { duplicates, rejected };
+}
+
+function bindFinalFilePicker(form) {
+  const queue = [];
+  const picker = form.querySelector('[data-final-file-picker]');
+  const add = form.querySelector('[data-final-file-add]');
+  const list = form.querySelector('[data-final-file-list]');
+  const summary = form.querySelector('[data-final-file-summary]');
+  const submit = form.querySelector('button[type="submit"]');
+  const maxFiles = state.config.maxFinalUploadFiles || 20;
+  const maxMb = state.config.maxFinalUploadMb || state.config.maxCollaborationUploadMb || 500;
+  const maxBytes = maxMb * 1024 * 1024;
+  const modal = $('#modal');
+  let busy = false;
+  const protectClose = event => {
+    if (busy && (event.key === 'Escape' || event.target.closest?.('[data-close-modal]'))) {
+      event.preventDefault(); event.stopImmediatePropagation();
+    }
+  };
+  const warnUnload = event => { event.preventDefault(); event.returnValue = ''; };
+  function render() {
+    list.innerHTML = queue.map((file, index) => `<div class="result-file-row">
+      <span class="file-icon" aria-hidden="true">${fileIcon(file.type)}</span>
+      <div class="result-file-copy"><strong>${escapeHtml(file.name)}</strong><small>${fileSize(file.size)}</small></div>
+      <button type="button" class="btn btn-ghost btn-small" data-remove-final-file="${index}" aria-label="Hapus ${attr(file.name)}" ${busy ? 'disabled' : ''}>Hapus</button></div>`).join('');
+    summary.textContent = busy ? 'Mengunggah ' + queue.length + ' file… jangan tutup halaman.' : queue.length
+      ? queue.length + ' file utama · ' + fileSize(queue.reduce((sum, file) => sum + file.size, 0)) + ' / ' + number(maxMb) + ' MB'
+      : 'Belum ada file utama. Pilih minimal satu.';
+    submit.disabled = busy || queue.length === 0;
+    add.disabled = busy || queue.length >= maxFiles;
+  }
+  add.addEventListener('click', () => picker.click());
+  picker.addEventListener('change', () => {
+    if (busy) return;
+    const { duplicates, rejected } = appendFinalFiles(queue, Array.from(picker.files || []), maxFiles, maxBytes);
+    picker.value = '';
+    render();
+    if (rejected) toast(rejected + ' file tidak ditambahkan karena batas jumlah atau ukuran total.', true);
+    else if (duplicates) toast('File yang sama sudah ada dalam daftar.');
+  });
+  list.addEventListener('click', event => {
+    const button = event.target.closest('[data-remove-final-file]');
+    if (!button || busy) return;
+    queue.splice(Number(button.dataset.removeFinalFile), 1); render();
+  });
+  render();
+  return {
+    get busy() { return busy; },
+    body() {
+      if (!queue.length) { toast('Pilih minimal satu file utama.', true); return null; }
+      const body = new FormData(form);
+      for (const file of queue) body.append('file', file);
+      return body;
+    },
+    setBusy(value) {
+      busy = value;
+      if (busy) {
+        modal.addEventListener('click', protectClose, true);
+        document.addEventListener('keydown', protectClose, true);
+        window.addEventListener('beforeunload', warnUnload);
+      } else {
+        modal.removeEventListener('click', protectClose, true);
+        document.removeEventListener('keydown', protectClose, true);
+        window.removeEventListener('beforeunload', warnUnload);
+      }
+      if (form.isConnected) render();
+    }
+  };
+}
+
 async function showSimpleContentForm() {
   try {
     const assignments = await loadAssignments();
@@ -675,7 +771,7 @@ async function showSimpleContentForm() {
       <label class="field"><span>Jenis konten *</span><select name="contentType" required><option value="VIDEO">Video</option><option value="PHOTO">Foto</option><option value="DESIGN">Desain</option><option value="DOCUMENT">Dokumen</option></select></label>
       <label class="field full"><span>Koordinator reviewer *</span><select name="coordinatorId" required><option value="">Pilih Koordinator</option>${coordinators.map(user => `<option value="${attr(user.id)}" ${user.id === state.user.id ? 'selected' : ''} ${user.approval_pin_set ? '' : 'disabled'}>${escapeHtml(user.name)}${user.approval_pin_set ? '' : ' · PIN belum dibuat'}</option>`).join('')}</select><small>Link review otomatis dibuat. Koordinator mengesahkan keputusan dengan PIN pribadi.</small></label>
       <div class="field full"><span>Channel tujuan (opsional)</span><div class="check-row">${state.channels.map(channel => `<label class="check"><input type="checkbox" name="channelIds" value="${attr(channel.id)}">${escapeHtml(channel.name)}</label>`).join('')}</div></div>
-      <label class="field full"><span>File final *</span><input type="file" name="file" required accept="image/*,video/*,audio/*,.pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx"><small>Video, foto, desain, PDF, atau dokumen · maksimal ${number(state.config.maxCollaborationUploadMb || 500)} MB.</small></label>
+      ${finalFilePickerMarkup()}
       <label class="field full"><span>Cover Media Sosial (opsional)</span><input type="file" name="coverFile" accept="image/jpeg,image/png,image/webp"><small>Untuk cover Instagram/TikTok · disarankan 1080 × 1920 (9:16) · maksimal 5 MB.</small></label>
       <label class="field full"><span>Keterangan singkat (opsional)</span><textarea name="description" maxlength="2000" placeholder="Keterangan yang membantu Koordinator memahami konten"></textarea></label>
       <label class="field full"><span>Caption (opsional)</span><textarea name="caption" maxlength="5000"></textarea></label>
@@ -684,15 +780,19 @@ async function showSimpleContentForm() {
       <label class="field"><span>Rencana tayang (opsional)</span><input type="datetime-local" name="publishAt"></label>
       <label class="field"><span>Petugas upload (opsional)</span><select name="uploaderId"><option value="">Tentukan saat penjadwalan</option>${uploaders.map(user => `<option value="${attr(user.id)}">${escapeHtml(user.name)}</option>`).join('')}</select></label>
     </div><div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Batal</button><button type="submit" class="btn btn-primary">Upload & Kirim Review</button></div></form>`, sourceLabel);
+    const files = bindFinalFilePicker($('#simple-content-form'));
     $('#simple-content-form [data-close-modal]').addEventListener('click', closeModal);
     $('#simple-content-form').addEventListener('submit', async event => {
-      event.preventDefault(); setLoading(true);
+      event.preventDefault();
+      if (files.busy) return;
+      const form = files.body();
+      if (!form) return;
+      files.setBusy(true); setLoading(true);
       try {
-        const form = new FormData(event.currentTarget);
         const result = await api('/api/simple-contents', { method: 'POST', body: form });
         closeModal(); toast('Konten berhasil dikirim untuk review Koordinator.'); await showContentDetail(result.item.id);
       } catch (error) { toast(error.message, true); }
-      finally { setLoading(false); }
+      finally { files.setBusy(false); setLoading(false); }
     });
   } catch (error) { toast(error.message, true); }
 }
@@ -739,7 +839,7 @@ async function showVendorTaskForm() {
 function showVendorTaskResultForm(item) {
   openModal('Upload Hasil Final', `<form id="vendor-task-result-form"><div class="notice success"><strong>${escapeHtml(item.title)}</strong><br>Upload hasil jadi. File akan langsung dikirim ke Koordinator untuk direview melalui link dan PIN.</div><div class="form-grid" style="margin-top:16px">
     <label class="field"><span>Jenis konten *</span><select name="contentType" required><option value="VIDEO">Video</option><option value="PHOTO">Foto</option><option value="DESIGN">Desain</option><option value="DOCUMENT">Dokumen</option></select></label>
-    <label class="field"><span>File final *</span><input type="file" name="file" required accept="image/*,video/*,audio/*,.pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx"></label>
+    ${finalFilePickerMarkup()}
     <label class="field"><span>Cover Media Sosial (opsional)</span><input type="file" name="coverFile" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG, atau WebP · 1080 × 1920 disarankan · maks. 5 MB.</small></label>
     <label class="field full"><span>Caption (opsional)</span><textarea name="caption" maxlength="5000"></textarea></label>
     <label class="field"><span>Hashtag (opsional)</span><input name="hashtags" maxlength="1000"></label>
@@ -747,33 +847,43 @@ function showVendorTaskResultForm(item) {
     <label class="field"><span>Rencana tayang (opsional)</span><input type="datetime-local" name="publishAt"></label>
     <label class="field full"><span>Catatan hasil (opsional)</span><textarea name="changeNote" maxlength="1000" placeholder="Keterangan singkat untuk Koordinator"></textarea></label>
   </div><div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Batal</button><button type="submit" class="btn btn-primary">Upload & Kirim Review</button></div></form>`, item.content_no);
+  const files = bindFinalFilePicker($('#vendor-task-result-form'));
   $('#vendor-task-result-form [data-close-modal]').addEventListener('click', closeModal);
   $('#vendor-task-result-form').addEventListener('submit', async event => {
-    event.preventDefault(); setLoading(true);
+    event.preventDefault();
+    if (files.busy) return;
+    const body = files.body();
+    if (!body) return;
+    files.setBusy(true); setLoading(true);
     try {
-      await api(`/api/production-tasks/${item.id}/result`, { method: 'POST', body: new FormData(event.currentTarget) });
+      await api(`/api/production-tasks/${item.id}/result`, { method: 'POST', body });
       toast('Hasil final dikirim ke Koordinator.'); await showContentDetail(item.id);
     } catch (error) { toast(error.message, true); }
-    finally { setLoading(false); }
+    finally { files.setBusy(false); setLoading(false); }
   });
 }
 
 function showSimpleRevisionForm(item) {
-  openModal('Kirim Revisi Konten', `<form id="simple-revision-form"><div class="notice warn">Versi lama tetap tersimpan. File baru akan menjadi versi final yang menunggu review Koordinator.</div>
-    <label class="field" style="margin-top:16px"><span>File revisi *</span><input type="file" name="file" required accept="image/*,video/*,audio/*,.pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx"></label>
+  openModal('Kirim Revisi Konten', `<form id="simple-revision-form"><div class="notice warn">Versi lama tetap tersimpan. Tambahkan semua file utama yang perlu menjadi versi final baru; cover sebelumnya tetap ada jika tidak diganti.</div>
+    ${finalFilePickerMarkup('File utama revisi *')}
     <label class="field" style="margin-top:14px"><span>Cover Media Sosial (opsional)</span><input type="file" name="coverFile" accept="image/jpeg,image/png,image/webp"><small>Kosongkan untuk mempertahankan cover sebelumnya.</small></label>
     <label class="field" style="margin-top:14px"><span>Caption (opsional)</span><textarea name="caption" maxlength="5000">${escapeHtml(item.caption || '')}</textarea></label>
     <div class="form-grid" style="margin-top:14px"><label class="field"><span>Hashtag (opsional)</span><input name="hashtags" maxlength="1000" value="${attr(item.hashtags || '')}"></label><label class="field"><span>Note / Catatan (opsional)</span><input name="reviewNote" maxlength="1000" value="${attr(item.review_note || '')}"></label></div>
     <label class="field" style="margin-top:14px"><span>Catatan perubahan *</span><textarea name="changeNote" maxlength="1000" required></textarea></label>
     <div class="form-actions"><button type="button" class="btn btn-ghost" data-close-modal>Batal</button><button type="submit" class="btn btn-primary">Kirim Revisi</button></div></form>`, item.content_no);
+  const files = bindFinalFilePicker($('#simple-revision-form'));
   $('#simple-revision-form [data-close-modal]').addEventListener('click', closeModal);
   $('#simple-revision-form').addEventListener('submit', async event => {
-    event.preventDefault(); setLoading(true);
+    event.preventDefault();
+    if (files.busy) return;
+    const body = files.body();
+    if (!body) return;
+    files.setBusy(true); setLoading(true);
     try {
-      await api(`/api/simple-contents/${item.id}/revision`, { method: 'POST', body: new FormData(event.currentTarget) });
+      await api(`/api/simple-contents/${item.id}/revision`, { method: 'POST', body });
       toast('Revisi konten dikirim ke Koordinator.'); await showContentDetail(item.id);
     } catch (error) { toast(error.message, true); }
-    finally { setLoading(false); }
+    finally { files.setBusy(false); setLoading(false); }
   });
 }
 
@@ -1439,9 +1549,10 @@ async function showCoordinatorReviewForm(item, files = []) {
     const directors = assignments.users.filter(user => user.role === 'MANAGEMENT');
     const productionFiles = files.filter(file => file.phase === 'PRODUCTION_RESULT');
     const recommended = new Set();
-    const latestMain = productionFiles.find(file => file.file_role === 'MAIN');
-    const latestCover = productionFiles.find(file => file.file_role === 'COVER');
-    if (latestMain) recommended.add(latestMain.id);
+    const mains = productionFiles.filter(file => file.file_role === 'MAIN');
+    const latestVersion = Math.max(0, ...mains.map(file => Number(file.version_number)));
+    const latestCover = productionFiles.filter(file => file.file_role === 'COVER').sort((a,b) => Number(b.version_number)-Number(a.version_number))[0];
+    for (const file of mains) if (Number(file.version_number) === latestVersion) recommended.add(file.id);
     if (latestCover) recommended.add(latestCover.id);
     openModal('Tindak Lanjut Review', `<form id="coordinator-review-form">
       <div class="notice">Pilih keputusan setelah memeriksa hasil produksi. Keputusan dari akun ini tidak memerlukan PIN dan otomatis menonaktifkan link review Koordinator.</div>
